@@ -40,7 +40,7 @@ except ImportError:  # pragma: no cover - 兼容以模块方式直接导入
     from src.platform_compat import deliver, stay_silent
     from src.web_api import WebApi
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 PLUGIN_NAME = "astrbot_plugin_eat_what"
 VERSION = __version__
