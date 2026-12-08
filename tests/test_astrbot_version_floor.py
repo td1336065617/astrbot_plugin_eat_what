@@ -2,12 +2,19 @@
 
 背景（审计发现）：metadata.yaml 曾写 ``astrbot_version: ">=4.13.0"``，但这个下限
 没有任何实证依据。2026-12-08 用 ``pip download --no-deps --only-binary :all:``
-逐个解包 PyPI 上的 ``astrbot`` wheel 实测，得到下面这张表（每格都是解包后查文件
-/ 查符号得到的，不是推测）：
+从 PyPI 拉下 27 个 ``astrbot`` wheel 逐个解包实测（拆包后查文件、查符号，不是推测）：
 
     版本     api/web.py  json_response  error_response  request  get_data_dir  register_web_api
     4.13.0   无          无             无              无       有            有
+    4.13.1   无          无             无              无       有            有
+    4.14.0   无          无             无              无       有            有
+    4.16.0   无          无             无              无       有            有
+    4.17.6   无          无             无              无       有            有
+    4.18.0   无          无             无              无       有            有
     4.18.3   无          无             无              无       有            有
+    4.19.2   无          无             无              无       有            有
+    4.19.3   无          无             无              无       有            有
+    4.19.4   无          无             无              无       有            有
     4.19.5   无          无             无              无       有            有
     4.20.0   无          无             无              无       有            有
     4.21.0   无          无             无              无       有            有
@@ -17,28 +24,42 @@
     4.25.0   无          无             无              无       有            有
     4.25.1   无          无             无              无       有            有
     4.25.3   无          无             无              无       有            有
-    4.25.6   无          无             无              无       有            有
+    4.25.6   无          无             无              无       有            有   ← 边界上方最后一个坏的
     4.26.0   有          有             有              有       有            有   ← 实证最低可用
     4.26.1   有          有             有              有       有            有
     4.26.2   有          有             有              有       有            有
+    4.26.5   有          有             有              有       有            有
     4.26.8   有          有             有              有       有            有
-    4.28.1   有          有             有              有       有            有   ← 本机 .venv 实装
+    4.27.0   有          有             有              有       有            有
+    4.30.3   有          有             有              有       有            有   ← 只做了文件级核对，见下
 
 判别依据不是「文件里出现过这个词」而是符号级：
 
 - ``src/web_api.py`` 第 31 行 ``from astrbot.api.web import error_response,
   json_response, request``——4.25.6 及更早的 wheel 里连 ``astrbot/api/web.py``
-  这个文件都没有，实测 ``PYTHONPATH=<已解包 4.25.6> python -c "import src.web_api"``
-  直接 ``ModuleNotFoundError: No module named 'astrbot.api.web'``；
-- ``src/dishbook.py`` 用 ``StarTools.get_data_dir``（4.13.0 起一直有）；
-- ``src/web_api.py`` 用 ``self.plugin.context.register_web_api``
+  这个文件都没有。实测把已解包的 4.25.6 挂到 ``PYTHONPATH`` 上：
+  ``import src.web_api`` → ``ModuleNotFoundError: No module named 'astrbot.api.web'``；
+  同理在该环境下跑全量用例，``tests/test_web_api.py`` 收集阶段即
+  ``ModuleNotFoundError``（1 error，其余用例根本没开始跑）。
+- ``src/dishbook.py`` 第 85 行用 ``StarTools.get_data_dir``（4.13.0 起一直有）；
+- ``src/web_api.py`` 第 117 行用 ``self.plugin.context.register_web_api``
   （4.13.0 起一直有，落在 ``astrbot/core/star/context.py``）。
 
-所以真正的下限是 **4.26.0**：这三个符号缺一个插件就 import 即失败。按「宁可高
-一档」的要求，metadata.yaml 声明 ``>=4.26.0``（实证边界版本，不是猜的高一档）。
+所以真正的下限是 **4.26.0**：api/web.py 那三个符号缺一个，插件 import 即失败。
+metadata.yaml 因此声明 ``>=4.26.0``——正好是实证边界，不是往上猜的一档。
 
-本文件把这条结论锁成可执行断言：谁把下限改回 4.13.0（或任何 < 4.26.0 的值），
-下面就会有一批用例变红。
+4.26.0 上的额外实证：把该 wheel 解包目录挂 ``PYTHONPATH`` 跑全量用例
+（``ASTRBOT_ROOT`` 指向新建空目录）得到 **471 passed**；同一进程里
+``import main``（插件入口）也成功，证明「装得上、跑得起来」而不只是「文件里有符号」。
+
+4.30.3 的说明（诚实标注）：该版本只做了**文件级**核对——解包后确认
+``astrbot/api/web.py`` 存在、``json_response``/``error_response``/``request``
+三个符号在、``StarTools.get_data_dir`` 与 ``Context.register_web_api`` 在。
+在 4.28.1 的 .venv 里直接 import 该目录会因缺少 ``opentelemetry`` 而失败，
+那是**依赖没装**，不是符号缺失，故未计为反向证据。
+
+本文件把结论锁成可执行断言：谁把下限改回 4.13.0（或任何 < 4.26.0 的值），
+下面就有用例变红。反向实测见各用例 docstring。
 """
 
 from __future__ import annotations

@@ -8,7 +8,7 @@ desc: |
   同一群内轮转不重复，支持冷却防刷屏、只发文字、关闭图片等开关。
   可在 AstrBot WebUI 的「吃点什么」页查看图库、按分类浏览、添加或隐藏菜品、调整开关。
   支持 QQ 官方机器人（qq_official / qq_official_webhook）与 OneBot v11（aiocqhttp）。
-version: 0.1.0
+version: 0.1.1
 author: td1336065617
 repo: https://github.com/td1336065617/astrbot_plugin_eat_what
 astrbot_version: ">=4.26.0"
@@ -16,3 +16,8 @@ support_platforms:
   - qq_official
   - qq_official_webhook
   - aiocqhttp
+
+# 页面标题声明：不写的话 AstrBot 4.30+ 直接拿目录名当标题显示。
+views:
+  - name: manage
+    title: 吃点什么面板
