@@ -1,0 +1,45 @@
+{
+  "enable_images": {
+    "description": "发送食物图片",
+    "type": "bool",
+    "default": true,
+    "hint": "关闭后只发文字推荐。图片随插件分发，不需要联网。"
+  },
+  "cooldown_seconds": {
+    "description": "同一用户冷却（秒）",
+    "type": "int",
+    "default": 3,
+    "hint": "0 = 不限制。冷却期内重复发送不回复，避免刷屏。"
+  },
+  "avoid_repeat": {
+    "description": "同群内避免重复",
+    "type": "bool",
+    "default": true,
+    "hint": "开启后同一群/私聊的近若干次推荐不会重复同一道菜；可选菜品不足时自动放宽。"
+  },
+  "recent_window": {
+    "description": "避免重复的记忆长度",
+    "type": "int",
+    "default": 5,
+    "hint": "记住同一会话最近推荐过的几道菜（1~20）。"
+  },
+  "default_meal": {
+    "description": "「吃点什么」默认抽哪个时段",
+    "type": "string",
+    "default": "smart",
+    "options": ["smart", "all", "breakfast", "lunch", "dinner", "latenight"],
+    "labels": ["按时段智能判断", "全时段随机", "早餐", "午餐", "晚餐", "夜宵"],
+    "hint": "智能判断按当前北京时间：05-10 早餐、10-15 午餐、15-21 晚餐、21-05 夜宵。"
+  },
+  "show_blurb": {
+    "description": "附一句推荐语",
+    "type": "bool",
+    "default": true
+  },
+  "menu_command": {
+    "description": "启用「吃货菜单」",
+    "type": "bool",
+    "default": true,
+    "hint": "发送「吃什么菜单」查看图库统计与可用指令。"
+  }
+}

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+data/dishes_overlay.json
+data/*.bak
+# AstrBot 运行时落在插件目录里的全局配置快照（含 dashboard 密码哈希与 api_key）
+data/cmd_config.json
+# AstrBot 生成的 T2I 模板与临时产物（插件零引用，不得进分发）
+data/t2i_templates/
+data/temp/
+# 仅供 tools/ 与 tests/ 使用的开发期计划表，不进分发
+data/dish_plan.json

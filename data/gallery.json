@@ -1,0 +1,797 @@
+{
+ "version": 1,
+ "items": {
+  "xiaolongbao.jpg": {
+   "title": "File:Xiao Long Bao by Junhao!.jpg",
+   "license": "CC BY 2.0",
+   "author": "Junhao!",
+   "source": "https://commons.wikimedia.org/wiki/File%3AXiao_Long_Bao_by_Junhao%21.jpg",
+   "width": 800,
+   "height": 600,
+   "dish": "小笼包"
+  },
+  "shengjianbao.jpg": {
+   "title": "File:北投石牌商城-生煎包09 (27558770616).jpg",
+   "license": "CC BY-SA 2.0",
+   "author": "羽諾 諾咪",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E5%8C%97%E6%8A%95%E7%9F%B3%E7%89%8C%E5%95%86%E5%9F%8E-%E7%94%9F%E7%85%8E%E5%8C%8509_%2827558770616%29.jpg",
+   "width": 960,
+   "height": 640,
+   "dish": "生煎包"
+  },
+  "doujiangyoutiao.jpg": {
+   "title": "File:浆子泡馃子（豆浆泡油条）.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Amazingloong",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E6%B5%86%E5%AD%90%E6%B3%A1%E9%A6%83%E5%AD%90%EF%BC%88%E8%B1%86%E6%B5%86%E6%B3%A1%E6%B2%B9%E6%9D%A1%EF%BC%89.jpg",
+   "width": 960,
+   "height": 650,
+   "dish": "豆浆油条"
+  },
+  "pidanshourouzhou.jpg": {
+   "title": "File:台灣7-11超商皮蛋瘦肉粥Preserved Egg Lean Pork Porridge.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Yeepunchmen",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E5%8F%B0%E7%81%A37-11%E8%B6%85%E5%95%86%E7%9A%AE%E8%9B%8B%E7%98%A6%E8%82%89%E7%B2%A5Preserved_Egg_Lean_Pork_Porridge.jpg",
+   "width": 720,
+   "height": 960,
+   "dish": "皮蛋瘦肉粥"
+  },
+  "jianbingguozi.jpg": {
+   "title": "File:201909 煎饼果子.jpg",
+   "license": "CC BY-SA 3.0",
+   "author": "WFan",
+   "source": "https://commons.wikimedia.org/wiki/File%3A201909_%E7%85%8E%E9%A5%BC%E6%9E%9C%E5%AD%90.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "煎饼果子"
+  },
+  "hulatang.jpg": {
+   "title": "File:胡辣汤.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Hillocks",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E8%83%A1%E8%BE%A3%E6%B1%A4.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "胡辣汤"
+  },
+  "changfen.jpg": {
+   "title": "File:Chaoshan rice noodle roll.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Asamboi",
+   "source": "https://commons.wikimedia.org/wiki/File%3AChaoshan_rice_noodle_roll.jpg",
+   "width": 960,
+   "height": 723,
+   "dish": "肠粉"
+  },
+  "doufunao.jpg": {
+   "title": "File:Laodoufu 老豆腐 Doufunao 豆腐脑 (Tofu Pudding).jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Amazingloong",
+   "source": "https://commons.wikimedia.org/wiki/File%3ALaodoufu_%E8%80%81%E8%B1%86%E8%85%90_Doufunao_%E8%B1%86%E8%85%90%E8%84%91_%28Tofu_Pudding%29.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "豆腐脑"
+  },
+  "baozi.jpg": {
+   "title": "File:Nangua Baozi (chinese dumplings).jpg",
+   "license": "CC BY 2.0",
+   "author": "J. Samuel Burner",
+   "source": "https://commons.wikimedia.org/wiki/File%3ANangua_Baozi_%28chinese_dumplings%29.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "包子"
+  },
+  "shaomai.jpg": {
+   "title": "File:乐山烧麦.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Sandykkzk",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E4%B9%90%E5%B1%B1%E7%83%A7%E9%BA%A6.jpg",
+   "width": 960,
+   "height": 640,
+   "dish": "烧麦"
+  },
+  "zhengjiao.jpg": {
+   "title": "File:Beef-filled Zhengjiao at Ren Yi Li, Taiyuannan Railway Station (20241104132840).jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "N509FZ",
+   "source": "https://commons.wikimedia.org/wiki/File%3ABeef-filled_Zhengjiao_at_Ren_Yi_Li%2C_Taiyuannan_Railway_Station_%2820241104132840%29.jpg",
+   "width": 960,
+   "height": 640,
+   "dish": "蒸饺"
+  },
+  "guotie.jpg": {
+   "title": "File:Guotie 锅贴 potstickers from 乐陵（laoling）.jpg",
+   "license": "CC0",
+   "author": "Cartonfox",
+   "source": "https://commons.wikimedia.org/wiki/File%3AGuotie_%E9%94%85%E8%B4%B4_potstickers_from_%E4%B9%90%E9%99%B5%EF%BC%88laoling%EF%BC%89.jpg",
+   "width": 960,
+   "height": 721,
+   "dish": "锅贴"
+  },
+  "tangyuan.jpg": {
+   "title": "File:Transparent tangyuan (glutinous rice balls, 汤圆) - Flickr - GeorgeTan^4 - Thanks for your support.jpg",
+   "license": "CC0",
+   "author": "GT#4 - thank you for your support from Singapore",
+   "source": "https://commons.wikimedia.org/wiki/File%3ATransparent_tangyuan_%28glutinous_rice_balls%2C_%E6%B1%A4%E5%9C%86%29_-_Flickr_-_GeorgeTan%5E4_-_Thanks_for_your_support.jpg",
+   "width": 960,
+   "height": 540,
+   "dish": "汤圆"
+  },
+  "guilinmifen.jpg": {
+   "title": "File:桂林米粉(Guilin Rice Noodle ).jpg",
+   "license": "CC BY-SA 2.0",
+   "author": "Flickr user gigijin",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E6%A1%82%E6%9E%97%E7%B1%B3%E7%B2%89%28Guilin_Rice_Noodle_%29.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "桂林米粉"
+  },
+  "reganmian.jpg": {
+   "title": "File:热干面.jpg",
+   "license": "CC0",
+   "author": "Nature42",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E7%83%AD%E5%B9%B2%E9%9D%A2.jpg",
+   "width": 699,
+   "height": 960,
+   "dish": "热干面"
+  },
+  "youtiao.jpg": {
+   "title": "File:Youtiao.jpg",
+   "license": "CC0",
+   "author": "Popo le Chien",
+   "source": "https://commons.wikimedia.org/wiki/File%3AYoutiao.jpg",
+   "width": 960,
+   "height": 640,
+   "dish": "油条"
+  },
+  "danta.jpg": {
+   "title": "File:Pastel de nata septembre 2015.jpg",
+   "license": "CC BY-SA 3.0",
+   "author": "Photo Claude TRUONG-NGOC",
+   "source": "https://commons.wikimedia.org/wiki/File%3APastel_de_nata_septembre_2015.jpg",
+   "width": 960,
+   "height": 640,
+   "dish": "蛋挞"
+  },
+  "sanmingzhi.jpg": {
+   "title": "File:20240705 雞蛋馬鈴薯沙拉三明治的切面.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Junyu-K",
+   "source": "https://commons.wikimedia.org/wiki/File%3A20240705_%E9%9B%9E%E8%9B%8B%E9%A6%AC%E9%88%B4%E8%96%AF%E6%B2%99%E6%8B%89%E4%B8%89%E6%98%8E%E6%B2%BB%E7%9A%84%E5%88%87%E9%9D%A2.jpg",
+   "width": 800,
+   "height": 960,
+   "dish": "三明治"
+  },
+  "yanmaizhou.jpg": {
+   "title": "File:Banana blueberry oatmeal.jpg",
+   "license": "CC BY 4.0",
+   "author": "Shisma",
+   "source": "https://commons.wikimedia.org/wiki/File%3ABanana_blueberry_oatmeal.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "燕麦粥"
+  },
+  "baizhou.jpg": {
+   "title": "File:HK TKO 寶琳 Po Lam MCP 新都城中心 Metro City Plaza mall One shop 海港酒家 Victoria Harbour Seafood Restaurant 點心 dim sum 油炸鬼 白粥 congee January 2024 R12S 02.jpg",
+   "license": "CC0",
+   "author": "LAUSP Leuwm GFEZA",
+   "source": "https://commons.wikimedia.org/wiki/File%3AHK_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_MCP_%E6%96%B0%E9%83%BD%E5%9F%8E%E4%B8%AD%E5%BF%83_Metro_City_Plaza_mall_One_shop_%E6%B5%B7%E6%B8%AF%E9%85%92%E5%AE%B6_Victoria_Harbour_Seafood_Restaurant_%E9%BB%9E%E5%BF%83_dim_sum_%E6%B2%B9%E7%82%B8%E9%AC%BC_%E7%99%BD%E7%B2%A5_congee_January_2024_R12S_02.jpg",
+   "width": 720,
+   "height": 960,
+   "dish": "白粥"
+  },
+  "mantou.jpg": {
+   "title": "File:金银馒头.jpg",
+   "license": "CC BY-SA 3.0",
+   "author": "Rjanag",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E9%87%91%E9%93%B6%E9%A6%92%E5%A4%B4.jpg",
+   "width": 720,
+   "height": 540,
+   "dish": "馒头"
+  },
+  "huajuan.jpg": {
+   "title": "File:Mandarinrolls.jpg",
+   "license": "Public domain",
+   "author": "Benjwong",
+   "source": "https://commons.wikimedia.org/wiki/File%3AMandarinrolls.jpg",
+   "width": 900,
+   "height": 673,
+   "dish": "花卷"
+  },
+  "roujiamo.jpg": {
+   "title": "File:古城樊氏腊汁肉夹馍1.JPG",
+   "license": "CC BY-SA 4.0",
+   "author": "Steetsweet",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E5%8F%A4%E5%9F%8E%E6%A8%8A%E6%B0%8F%E8%85%8A%E6%B1%81%E8%82%89%E5%A4%B9%E9%A6%8D1.JPG",
+   "width": 929,
+   "height": 622,
+   "dish": "肉夹馍"
+  },
+  "chayedan.jpg": {
+   "title": "File:Tea eggs ez.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Dllu",
+   "source": "https://commons.wikimedia.org/wiki/File%3ATea_eggs_ez.jpg",
+   "width": 960,
+   "height": 641,
+   "dish": "茶叶蛋"
+  },
+  "danbing.jpg": {
+   "title": "File:FoodOmelete.jpg",
+   "license": "Public domain",
+   "author": "Renee Comet (photographer)",
+   "source": "https://commons.wikimedia.org/wiki/File%3AFoodOmelete.jpg",
+   "width": 960,
+   "height": 907,
+   "dish": "蛋饼"
+  },
+  "hongshaorou.jpg": {
+   "title": "File:Red braised pork belly 红烧肉 hóngshāoròu 23 January 2025 Filipinas4.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "unknown",
+   "source": "https://commons.wikimedia.org/wiki/File%3ARed_braised_pork_belly_%E7%BA%A2%E7%83%A7%E8%82%89_h%C3%B3ngsh%C4%81or%C3%B2u_23_January_2025_Filipinas4.jpg",
+   "width": 960,
+   "height": 686,
+   "dish": "红烧肉"
+  },
+  "gongbaojiding.jpg": {
+   "title": "File:Kung Pao Chicken at Yujiayan Restaurant (20230510123120).jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "N509FZ",
+   "source": "https://commons.wikimedia.org/wiki/File%3AKung_Pao_Chicken_at_Yujiayan_Restaurant_%2820230510123120%29.jpg",
+   "width": 960,
+   "height": 640,
+   "dish": "宫保鸡丁"
+  },
+  "mapodoufu.jpg": {
+   "title": "File:Mapo doufu by Chen Mapo Restaurant in Chengdu Sichuan（陳麻婆豆腐店の麻婆豆腐）.JPG",
+   "license": "CC BY-SA 4.0",
+   "author": "Kos88",
+   "source": "https://commons.wikimedia.org/wiki/File%3AMapo_doufu_by_Chen_Mapo_Restaurant_in_Chengdu_Sichuan%EF%BC%88%E9%99%B3%E9%BA%BB%E5%A9%86%E8%B1%86%E8%85%90%E5%BA%97%E3%81%AE%E9%BA%BB%E5%A9%86%E8%B1%86%E8%85%90%EF%BC%89.JPG",
+   "width": 960,
+   "height": 720,
+   "dish": "麻婆豆腐"
+  },
+  "yuxiangrousi.jpg": {
+   "title": "File:鱼香肉丝.jpg",
+   "license": "CC BY-SA 3.0",
+   "author": "Дмитрий Журавлев (dejur)",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E9%B1%BC%E9%A6%99%E8%82%89%E4%B8%9D.jpg",
+   "width": 536,
+   "height": 800,
+   "dish": "鱼香肉丝"
+  },
+  "huiguorou.jpg": {
+   "title": "File:Twice-cooked Pork 回锅肉 (1648213963).jpg",
+   "license": "CC BY-SA 2.0",
+   "author": "Alpha from Melbourne, Australia",
+   "source": "https://commons.wikimedia.org/wiki/File%3ATwice-cooked_Pork_%E5%9B%9E%E9%94%85%E8%82%89_%281648213963%29.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "回锅肉"
+  },
+  "tangculiji.jpg": {
+   "title": "File:Sweet and sour pork tenderloin on Z99 (20260107181920).jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "N509FZ",
+   "source": "https://commons.wikimedia.org/wiki/File%3ASweet_and_sour_pork_tenderloin_on_Z99_%2820260107181920%29.jpg",
+   "width": 960,
+   "height": 640,
+   "dish": "糖醋里脊"
+  },
+  "fanqiechaodan.jpg": {
+   "title": "File:番茄炒蛋2.PNG",
+   "license": "CC BY-SA 4.0",
+   "author": "三島堂",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E7%95%AA%E8%8C%84%E7%82%92%E8%9B%8B2.PNG",
+   "width": 960,
+   "height": 612,
+   "dish": "番茄炒蛋"
+  },
+  "disanxian.jpg": {
+   "title": "File:Di san xian (home-made).jpg",
+   "license": "CC BY 3.0",
+   "author": "1700-talet",
+   "source": "https://commons.wikimedia.org/wiki/File%3ADi_san_xian_%28home-made%29.jpg",
+   "width": 720,
+   "height": 960,
+   "dish": "地三鲜"
+  },
+  "kelejichi.jpg": {
+   "title": "File:可乐鸡翅.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Wuzhiya",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E5%8F%AF%E4%B9%90%E9%B8%A1%E7%BF%85.jpg",
+   "width": 800,
+   "height": 800,
+   "dish": "可乐鸡翅"
+  },
+  "tangcupaigu.jpg": {
+   "title": "File:糖醋排骨.JPG",
+   "license": "CC BY-SA 3.0",
+   "author": "施雅敏",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E7%B3%96%E9%86%8B%E6%8E%92%E9%AA%A8.JPG",
+   "width": 960,
+   "height": 717,
+   "dish": "糖醋排骨"
+  },
+  "maoxuewang.jpg": {
+   "title": "File:毛血旺 20251203.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Auongkinghe",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E6%AF%9B%E8%A1%80%E6%97%BA_20251203.jpg",
+   "width": 960,
+   "height": 640,
+   "dish": "毛血旺"
+  },
+  "shuizhuyu.jpg": {
+   "title": "File:水煮鱼 Spicy Fish with Rice - Spicy Fish, Glen Waverley (3012467062).jpg",
+   "license": "CC BY-SA 2.0",
+   "author": "Alpha from Melbourne, Australia",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E6%B0%B4%E7%85%AE%E9%B1%BC_Spicy_Fish_with_Rice_-_Spicy_Fish%2C_Glen_Waverley_%283012467062%29.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "水煮鱼"
+  },
+  "suancaiyu.jpg": {
+   "title": "File:酸菜鱼 Preserved Mustard Green with Fish - Charming Spice AUD24.80 (4104355401).jpg",
+   "license": "CC BY-SA 2.0",
+   "author": "Alpha from Melbourne, Australia",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E9%85%B8%E8%8F%9C%E9%B1%BC_Preserved_Mustard_Green_with_Fish_-_Charming_Spice_AUD24.80_%284104355401%29.jpg",
+   "width": 960,
+   "height": 643,
+   "dish": "酸菜鱼"
+  },
+  "laziji.jpg": {
+   "title": "File:辣子鸡.jpg",
+   "license": "CC BY-SA 3.0",
+   "author": "Yoyo56",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E8%BE%A3%E5%AD%90%E9%B8%A1.jpg",
+   "width": 498,
+   "height": 616,
+   "dish": "辣子鸡"
+  },
+  "huangmenji.jpg": {
+   "title": "File:黄焖鸡米饭.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "汮汐",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E9%BB%84%E7%84%96%E9%B8%A1%E7%B1%B3%E9%A5%AD.jpg",
+   "width": 960,
+   "height": 540,
+   "dish": "黄焖鸡"
+  },
+  "baozaifan.jpg": {
+   "title": "File:鱼柳酸菜煲仔饭 Fish Fillet and Preserved Mustard Green Claypot Rice - First Taste (2617879522).jpg",
+   "license": "CC BY-SA 2.0",
+   "author": "Alpha from Melbourne, Australia",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E9%B1%BC%E6%9F%B3%E9%85%B8%E8%8F%9C%E7%85%B2%E4%BB%94%E9%A5%AD_Fish_Fillet_and_Preserved_Mustard_Green_Claypot_Rice_-_First_Taste_%282617879522%29.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "煲仔饭"
+  },
+  "danchaofan.jpg": {
+   "title": "File:酸菜蛋炒饭 20251018.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Auongkinghe",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E9%85%B8%E8%8F%9C%E8%9B%8B%E7%82%92%E9%A5%AD_20251018.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "蛋炒饭"
+  },
+  "huntun.jpg": {
+   "title": "File:Wonton.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Rocky Masum",
+   "source": "https://commons.wikimedia.org/wiki/File%3AWonton.jpg",
+   "width": 723,
+   "height": 960,
+   "dish": "馄饨"
+  },
+  "zhajiangmian.jpg": {
+   "title": "File:Jajangmyeon 1.jpg",
+   "license": "CC BY 2.0",
+   "author": "Debbie Tingzon",
+   "source": "https://commons.wikimedia.org/wiki/File%3AJajangmyeon_1.jpg",
+   "width": 960,
+   "height": 960,
+   "dish": "炸酱面"
+  },
+  "dandanmian.jpg": {
+   "title": "File:担担面 Dandan noodles.jpg",
+   "license": "CC0",
+   "author": "Sharon Ang",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E6%8B%85%E6%8B%85%E9%9D%A2_Dandan_noodles.jpg",
+   "width": 960,
+   "height": 640,
+   "dish": "担担面"
+  },
+  "chongqingxiaomian.jpg": {
+   "title": "File:重庆小面 - 2024-05-25.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "瑞丽江的河水",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E9%87%8D%E5%BA%86%E5%B0%8F%E9%9D%A2_-_2024-05-25.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "重庆小面"
+  },
+  "luosifen.jpg": {
+   "title": "File:螺蛳粉.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "EditQ",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E8%9E%BA%E8%9B%B3%E7%B2%89.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "螺蛳粉"
+  },
+  "malaxiangguo.jpg": {
+   "title": "File:Malaxiangguo in China.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Qinrong0115",
+   "source": "https://commons.wikimedia.org/wiki/File%3AMalaxiangguo_in_China.jpg",
+   "width": 960,
+   "height": 960,
+   "dish": "麻辣香锅"
+  },
+  "gaijiaofan.jpg": {
+   "title": "File:福州兰州拉面门店的孜然牛肉盖浇饭配汤.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "向史公哲曰",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E7%A6%8F%E5%B7%9E%E5%85%B0%E5%B7%9E%E6%8B%89%E9%9D%A2%E9%97%A8%E5%BA%97%E7%9A%84%E5%AD%9C%E7%84%B6%E7%89%9B%E8%82%89%E7%9B%96%E6%B5%87%E9%A5%AD%E9%85%8D%E6%B1%A4.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "盖浇饭"
+  },
+  "galijifan.jpg": {
+   "title": "File:Yonghe King in Gulou, Fuzhou - curry chicken rice, soy bean milk, corn cup, black pepper sausage - (20260408 121706).jpg",
+   "license": "CC0",
+   "author": "Nagae Iku",
+   "source": "https://commons.wikimedia.org/wiki/File%3AYonghe_King_in_Gulou%2C_Fuzhou_-_curry_chicken_rice%2C_soy_bean_milk%2C_corn_cup%2C_black_pepper_sausage_-_%2820260408_121706%29.jpg",
+   "width": 960,
+   "height": 635,
+   "dish": "咖喱鸡饭"
+  },
+  "niuroumian.jpg": {
+   "title": "File:兰州牛肉面.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "三猎",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E5%85%B0%E5%B7%9E%E7%89%9B%E8%82%89%E9%9D%A2.jpg",
+   "width": 960,
+   "height": 639,
+   "dish": "牛肉面"
+  },
+  "beijingkaoya.jpg": {
+   "title": "File:Peking duck by Mr Wabu in Beijing.jpg",
+   "license": "CC BY-SA 2.0",
+   "author": "Mr Wabu",
+   "source": "https://commons.wikimedia.org/wiki/File%3APeking_duck_by_Mr_Wabu_in_Beijing.jpg",
+   "width": 960,
+   "height": 721,
+   "dish": "北京烤鸭"
+  },
+  "malatang.jpg": {
+   "title": "File:秦州 天水麻辣烫.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Liuxingy",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E7%A7%A6%E5%B7%9E_%E5%A4%A9%E6%B0%B4%E9%BA%BB%E8%BE%A3%E7%83%AB.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "麻辣烫"
+  },
+  "baiqieji.jpg": {
+   "title": "File:农家菜之白切鸡.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Liuxingy",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E5%86%9C%E5%AE%B6%E8%8F%9C%E4%B9%8B%E7%99%BD%E5%88%87%E9%B8%A1.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "白切鸡"
+  },
+  "qingzhengluyu.jpg": {
+   "title": "File:清蒸鲈鱼.jpg",
+   "license": "CC BY-SA 3.0",
+   "author": "Walter Grassroot",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E6%B8%85%E8%92%B8%E9%B2%88%E9%B1%BC.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "清蒸鲈鱼"
+  },
+  "dongporou.jpg": {
+   "title": "File:Dongpo pork by superturtle.jpg",
+   "license": "CC BY 2.0",
+   "author": "superturtle",
+   "source": "https://commons.wikimedia.org/wiki/File%3ADongpo_pork_by_superturtle.jpg",
+   "width": 960,
+   "height": 540,
+   "dish": "东坡肉"
+  },
+  "sanbeiji.jpg": {
+   "title": "File:Three Cup Chicken in Clay Pot.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Ceeseven",
+   "source": "https://commons.wikimedia.org/wiki/File%3AThree_Cup_Chicken_in_Clay_Pot.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "三杯鸡"
+  },
+  "yanjuji.jpg": {
+   "title": "File:Salt baked chicken - San Francisco, CA.jpg",
+   "license": "CC0",
+   "author": "Daderot",
+   "source": "https://commons.wikimedia.org/wiki/File%3ASalt_baked_chicken_-_San_Francisco%2C_CA.jpg",
+   "width": 960,
+   "height": 714,
+   "dish": "盐焗鸡"
+  },
+  "luwei.jpg": {
+   "title": "File:PigsearJellyfish.jpg",
+   "license": "CC BY-SA 2.0",
+   "author": "Kent Wang from (optional)",
+   "source": "https://commons.wikimedia.org/wiki/File%3APigsearJellyfish.jpg",
+   "width": 500,
+   "height": 281,
+   "dish": "卤味"
+  },
+  "duojiaoyutou.jpg": {
+   "title": "File:Steamed fish head with diced hot red peppers 20211206.jpg",
+   "license": "CC BY 3.0",
+   "author": "Huangdan2060",
+   "source": "https://commons.wikimedia.org/wiki/File%3ASteamed_fish_head_with_diced_hot_red_peppers_20211206.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "剁椒鱼头"
+  },
+  "tieguodun.jpg": {
+   "title": "File:Tieguodun at a northeastern restaurant in Hengdian, Zhejiang (20250131182448).jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "N509FZ",
+   "source": "https://commons.wikimedia.org/wiki/File%3ATieguodun_at_a_northeastern_restaurant_in_Hengdian%2C_Zhejiang_%2820250131182448%29.jpg",
+   "width": 960,
+   "height": 723,
+   "dish": "铁锅炖"
+  },
+  "yangrouchuan.jpg": {
+   "title": "File:新疆羊肉串.jpg",
+   "license": "CC BY-SA 2.0",
+   "author": "Alpha from Melbourne, Australia",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E6%96%B0%E7%96%86%E7%BE%8A%E8%82%89%E4%B8%B2.jpg",
+   "width": 720,
+   "height": 960,
+   "dish": "羊肉串"
+  },
+  "kaoyu.jpg": {
+   "title": "File:Grilled fish in Tokyo.jpg",
+   "license": "CC0",
+   "author": "Syced",
+   "source": "https://commons.wikimedia.org/wiki/File%3AGrilled_fish_in_Tokyo.jpg",
+   "width": 960,
+   "height": 723,
+   "dish": "烤鱼"
+  },
+  "suanrongshanbei.jpg": {
+   "title": "File:Minced garlic glass noodle scallops.jpg",
+   "license": "CC BY 2.0",
+   "author": "lazy fri13th",
+   "source": "https://commons.wikimedia.org/wiki/File%3AMinced_garlic_glass_noodle_scallops.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "蒜蓉扇贝"
+  },
+  "huajiafen.jpg": {
+   "title": "File:鸭血花甲粉（2025年6月3日）.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "茅野ふたば",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E9%B8%AD%E8%A1%80%E8%8A%B1%E7%94%B2%E7%B2%89%EF%BC%882025%E5%B9%B46%E6%9C%883%E6%97%A5%EF%BC%89.jpg",
+   "width": 960,
+   "height": 540,
+   "dish": "花甲粉"
+  },
+  "dapanji.jpg": {
+   "title": "File:小吃街大盘鸡.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "别管我是谁",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E5%B0%8F%E5%90%83%E8%A1%97%E5%A4%A7%E7%9B%98%E9%B8%A1.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "大盘鸡"
+  },
+  "guandongzhu.jpg": {
+   "title": "File:Oden by Mori Chan.jpg",
+   "license": "CC BY 2.0",
+   "author": "Mori Chan",
+   "source": "https://commons.wikimedia.org/wiki/File%3AOden_by_Mori_Chan.jpg",
+   "width": 640,
+   "height": 960,
+   "dish": "关东煮"
+  },
+  "chaofen.jpg": {
+   "title": "File:GD 廣東 Guangdong 中山 Zhongshan 東區 Dong District 怡華街 Yihua Street shop 沙縣小食 Shaxian delicacies noodle 炒粉 fried food August 2024 R12S 02.jpg",
+   "license": "CC0",
+   "author": "ORUM 2 ZEOWM",
+   "source": "https://commons.wikimedia.org/wiki/File%3AGD_%E5%BB%A3%E6%9D%B1_Guangdong_%E4%B8%AD%E5%B1%B1_Zhongshan_%E6%9D%B1%E5%8D%80_Dong_District_%E6%80%A1%E8%8F%AF%E8%A1%97_Yihua_Street_shop_%E6%B2%99%E7%B8%A3%E5%B0%8F%E9%A3%9F_Shaxian_delicacies_noodle_%E7%82%92%E7%B2%89_fried_food_August_2024_R12S_02.jpg",
+   "width": 720,
+   "height": 960,
+   "dish": "炒粉"
+  },
+  "chaomian.jpg": {
+   "title": "File:Chow Mein 1.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Gaurav Dhwaj Khadka",
+   "source": "https://commons.wikimedia.org/wiki/File%3AChow_Mein_1.jpg",
+   "width": 720,
+   "height": 960,
+   "dish": "炒面"
+  },
+  "kaoshenghao.jpg": {
+   "title": "File:Garlic chargrilled oysters.jpg",
+   "license": "CC0",
+   "author": "Fumikas Sagisavas",
+   "source": "https://commons.wikimedia.org/wiki/File%3AGarlic_chargrilled_oysters.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "烤生蚝"
+  },
+  "kaolengmian.jpg": {
+   "title": "File:Grilled cold noodles 1.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "用大白菜",
+   "source": "https://commons.wikimedia.org/wiki/File%3AGrilled_cold_noodles_1.jpg",
+   "width": 715,
+   "height": 960,
+   "dish": "烤冷面"
+  },
+  "luzhu.jpg": {
+   "title": "File:卤煮火烧中的火烧.jpg",
+   "license": "CC BY 4.0",
+   "author": "蓝芷怡",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E5%8D%A4%E7%85%AE%E7%81%AB%E7%83%A7%E4%B8%AD%E7%9A%84%E7%81%AB%E7%83%A7.jpg",
+   "width": 720,
+   "height": 960,
+   "dish": "卤煮"
+  },
+  "choudoufu.jpg": {
+   "title": "File:Stinky Tofu Wuzhen.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Henrysz",
+   "source": "https://commons.wikimedia.org/wiki/File%3AStinky_Tofu_Wuzhen.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "臭豆腐"
+  },
+  "zhangyuxiaowanzi.jpg": {
+   "title": "File:章鱼小丸子（20250429）.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "茅野ふたば",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E7%AB%A0%E9%B1%BC%E5%B0%8F%E4%B8%B8%E5%AD%90%EF%BC%8820250429%EF%BC%89.jpg",
+   "width": 960,
+   "height": 540,
+   "dish": "章鱼小丸子"
+  },
+  "lanzhoulamian.jpg": {
+   "title": "File:Toshomen - València.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Francesc Fort",
+   "source": "https://commons.wikimedia.org/wiki/File%3AToshomen_-_Val%C3%A8ncia.jpg",
+   "width": 960,
+   "height": 721,
+   "dish": "兰州拉面"
+  },
+  "congyoubing.jpg": {
+   "title": "File:Scallion pancake (4354349219).jpg",
+   "license": "CC BY 2.0",
+   "author": "Karen and Brad Emerson",
+   "source": "https://commons.wikimedia.org/wiki/File%3AScallion_pancake_%284354349219%29.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "葱油饼"
+  },
+  "huoguo.jpg": {
+   "title": "File:Hot pot restaurant.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "3steph14",
+   "source": "https://commons.wikimedia.org/wiki/File%3AHot_pot_restaurant.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "火锅"
+  },
+  "shaokao.jpg": {
+   "title": "File:Barbecue kenya.jpg",
+   "license": "CC0",
+   "author": "safaritravelplus",
+   "source": "https://commons.wikimedia.org/wiki/File%3ABarbecue_kenya.jpg",
+   "width": 960,
+   "height": 640,
+   "dish": "烧烤"
+  },
+  "zhajipijiu.jpg": {
+   "title": "File:Iksan City 48 Korean Style Fried chicken.jpg",
+   "license": "CC BY-SA 2.0",
+   "author": "KOREA.NET",
+   "source": "https://commons.wikimedia.org/wiki/File%3AIksan_City_48_Korean_Style_Fried_chicken.jpg",
+   "width": 960,
+   "height": 517,
+   "dish": "炸鸡啤酒"
+  },
+  "shaoe.jpg": {
+   "title": "File:Cantonese roast goose served in Guangzhou, China, June 2026.jpg",
+   "license": "CC BY 4.0",
+   "author": "Guangzhou Private Tours by Janvi",
+   "source": "https://commons.wikimedia.org/wiki/File%3ACantonese_roast_goose_served_in_Guangzhou%2C_China%2C_June_2026.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "烧鹅"
+  },
+  "tieban_niurou.jpg": {
+   "title": "File:Korean barbeque-Bulgogi-18.jpg",
+   "license": "CC BY-SA 2.0",
+   "author": "gigi jin",
+   "source": "https://commons.wikimedia.org/wiki/File%3AKorean_barbeque-Bulgogi-18.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "铁板牛肉"
+  },
+  "shizitou.jpg": {
+   "title": "File:Lions head meatballs in brown sauce.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Jpatokal",
+   "source": "https://commons.wikimedia.org/wiki/File%3ALions_head_meatballs_in_brown_sauce.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "狮子头"
+  },
+  "xiaolongxia.jpg": {
+   "title": "File:麻辣小龙虾.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Suginami",
+   "source": "https://commons.wikimedia.org/wiki/File%3A%E9%BA%BB%E8%BE%A3%E5%B0%8F%E9%BE%99%E8%99%BE.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "小龙虾"
+  },
+  "chashao.jpg": {
+   "title": "File:Pork Belly Char Siu with Rice.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Ceeseven",
+   "source": "https://commons.wikimedia.org/wiki/File%3APork_Belly_Char_Siu_with_Rice.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "叉烧"
+  },
+  "ganguohuacai.jpg": {
+   "title": "File:Stir-fried Cauliflower.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Tbatb",
+   "source": "https://commons.wikimedia.org/wiki/File%3AStir-fried_Cauliflower.jpg",
+   "width": 960,
+   "height": 639,
+   "dish": "干锅花菜"
+  },
+  "tiebandoufu.jpg": {
+   "title": "File:Sizzling tofu.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Chammy17",
+   "source": "https://commons.wikimedia.org/wiki/File%3ASizzling_tofu.jpg",
+   "width": 960,
+   "height": 640,
+   "dish": "铁板豆腐"
+  },
+  "suantangyu.jpg": {
+   "title": "File:Food 酸湯魚, 駱師父醬味川客菜, 台北 (22438764872).jpg",
+   "license": "CC BY-SA 2.0",
+   "author": "bryan... from Taipei, Taiwan",
+   "source": "https://commons.wikimedia.org/wiki/File%3AFood_%E9%85%B8%E6%B9%AF%E9%AD%9A%2C_%E9%A7%B1%E5%B8%AB%E7%88%B6%E9%86%AC%E5%91%B3%E5%B7%9D%E5%AE%A2%E8%8F%9C%2C_%E5%8F%B0%E5%8C%97_%2822438764872%29.jpg",
+   "width": 960,
+   "height": 720,
+   "dish": "酸汤鱼"
+  },
+  "paomian.jpg": {
+   "title": "File:Chilli ramen noodles.jpg",
+   "license": "CC BY-SA 4.0",
+   "author": "Corn cheese",
+   "source": "https://commons.wikimedia.org/wiki/File%3AChilli_ramen_noodles.jpg",
+   "width": 720,
+   "height": 960,
+   "dish": "泡面"
+  }
+ }
+}
