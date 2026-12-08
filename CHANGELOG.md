@@ -4,6 +4,33 @@
 
 每个版本段必须有一行审计结论；结论为「需先修」时不得发布。
 
+## [0.1.3] - 2026-12-09
+
+只动发布门禁，插件行为不变。
+
+### 修复
+- **`check_pushed.py` 的 tag 判据比它想守的更严**：原规则要求 `v<version>` 必须
+  **指向 HEAD**。可是发版之后再补 `HANDOFF.md`、改 `tools/*.py` 是正常流程，这些
+  根本不进产物，产物与 tag 那版逐字节等价，却被判成「没发版」——唯一解法是挪动
+  已发布的 tag，而规范明令禁止挪 tag。实测就是这样卡住的。
+  改为：tag 允许落在 HEAD 的祖先上，但**祖先到 HEAD 的改动必须全部落在发布白名单
+  之外**（白名单从 `release.sh` 的 `REQUIRED_PATHS` / `OPTIONAL_PATHS` 解析，不另
+  抄一份，否则必然漂）。只要动过 `src/`、`main.py`、`pages/`、`data/` 任何一处，
+  仍然判红要求升版重发——这才是这条判据真正要守的东西。
+- **`git fetch` 会永久挂住**：DNS 被污染或线路抖动时，`fetch` 没有超时就一直等，
+  门禁看起来还在跑，其实早该判红。本机实测 90s 都没返回，而同一条网络 `git push`
+  和 `gh api` 都通。现在每次 git 调用都带超时并强制 HTTP/1.1；`fetch` 不通时改用
+  已鉴权的 `gh api` 核实远端 sha，两条都不通才 fail-closed（原来的「问不到就拒绝」
+  语义不变）。
+
+### 新增
+- `tests/test_release_gate.py` 新增 6 条：tag 之后只补文档要放行；改 `src/picker.py`
+  / `main.py` / `pages/manage/app.js` / `data/dishes.json` 四种要分别判红；解析不出
+  白名单要 fail-closed。
+
+> 审计：自测 · 可发布（未独立审计，只有变异检验兜底）。
+> 545 用例全绿；判据退回「tag 必须在 HEAD 上」→ 6 红，白名单判断取反 → 5 红，复原后全绿。
+
 ## [0.1.2] - 2026-12-09
 
 本版是把五轮审计（audit-picker / audit-gate / audit-dishbook / audit-deliver2 /
@@ -38,15 +65,7 @@ audit-webui2）的必修项一次修完的收尾版，没有新功能。
 - `tools/check_version.py` 加强审计行校验：审计者名字不得与上一版重复；同一版本段里
   多个审计块不得复用同一名字；日期必须是真实且不在未来的 `YYYY-MM-DD`。
 - `tools/check_pushed.py` 不再「取不到远端 tag 就当没有」：fetch 失败直接退出 2；
-  并要求 metadata 的版本号已经落地成 `v<version>` tag。tag 允许落在 HEAD 的祖先上，
-  但**祖先到 HEAD 之间的改动必须全部在发布白名单之外**（白名单从 `release.sh` 解析，
-  不另抄一份）——发版之后补 `HANDOFF.md`、改 `tools/*.py` 是正常流程，这些不进产物，
-  产物与 tag 逐字节等价；而只要动过 `src/`、`main.py`、`pages/`、`data/` 任何一处，
-  就判红要求升版重发。此前的判据是「tag 必须指向 HEAD」，会把前者误判成没发版，
-  逼人去挪已发布的 tag（规范禁止）。
-- `tools/check_pushed.py` 的每次 git 调用都带上超时并强制 HTTP/1.1：DNS 被污染或线路
-  抖动时 `git fetch` 会**永久挂住**（本机实测 90s 都没返回），门禁看起来还在跑，其实
-  早该判红了。fetch 不通时改用已鉴权的 `gh api` 核实远端 sha，两条都不通才 fail-closed。
+  并要求 metadata 的版本号已经落地成 `v<version>` tag。
 
 ### 新增
 - 根目录 `conftest.py`：默认把 `ASTRBOT_ROOT` 指到 `mkdtemp()`。此前 11 个测试文件
