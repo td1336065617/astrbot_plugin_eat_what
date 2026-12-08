@@ -38,7 +38,15 @@ audit-webui2）的必修项一次修完的收尾版，没有新功能。
 - `tools/check_version.py` 加强审计行校验：审计者名字不得与上一版重复；同一版本段里
   多个审计块不得复用同一名字；日期必须是真实且不在未来的 `YYYY-MM-DD`。
 - `tools/check_pushed.py` 不再「取不到远端 tag 就当没有」：fetch 失败直接退出 2；
-  并要求 metadata 的版本号在 HEAD 上有对应的 `v<version>` tag。
+  并要求 metadata 的版本号已经落地成 `v<version>` tag。tag 允许落在 HEAD 的祖先上，
+  但**祖先到 HEAD 之间的改动必须全部在发布白名单之外**（白名单从 `release.sh` 解析，
+  不另抄一份）——发版之后补 `HANDOFF.md`、改 `tools/*.py` 是正常流程，这些不进产物，
+  产物与 tag 逐字节等价；而只要动过 `src/`、`main.py`、`pages/`、`data/` 任何一处，
+  就判红要求升版重发。此前的判据是「tag 必须指向 HEAD」，会把前者误判成没发版，
+  逼人去挪已发布的 tag（规范禁止）。
+- `tools/check_pushed.py` 的每次 git 调用都带上超时并强制 HTTP/1.1：DNS 被污染或线路
+  抖动时 `git fetch` 会**永久挂住**（本机实测 90s 都没返回），门禁看起来还在跑，其实
+  早该判红了。fetch 不通时改用已鉴权的 `gh api` 核实远端 sha，两条都不通才 fail-closed。
 
 ### 新增
 - 根目录 `conftest.py`：默认把 `ASTRBOT_ROOT` 指到 `mkdtemp()`。此前 11 个测试文件
@@ -50,7 +58,7 @@ audit-webui2）的必修项一次修完的收尾版，没有新功能。
 - `PROGRESS.md` + `tools/progress.py`：可断点续跑的工作流台账，配合 `release.sh` 的门禁。
 
 > 审计：第四轮（audit-deliver2）· 需先修项已全部修复；第五轮（audit-webui2）· 可发布。
-> 539 用例全绿（较 0.1.1 的 482 增 57 条）；反向变异 16 组全部按预期变红；
+> 545 用例全绿（较 0.1.1 的 482 增 63 条）；反向变异 18 组全部按预期变红；
 > `check_test_count` / `check_no_cross_plugin_imports` / `check_version` / `check_pushed`
 > / `release.sh` 产物自检 / `node --check` 全绿；产物顶部只有 `astrbot_plugin_eat_what/`。
 

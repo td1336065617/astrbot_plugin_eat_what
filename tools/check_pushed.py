@@ -23,10 +23,134 @@ import sys
 from pathlib import Path
 
 
+#: 单次 git 调用的超时。没有超时的 fetch 在 DNS 被污染或线路抖动时会**永久挂住**，
+#: 门禁看起来还在跑，其实早就该判红了（实测卡到 60s+ 无输出）。
+_GIT_TIMEOUT = float(os.environ.get("CHECK_PUSHED_TIMEOUT", "45"))
+
+
 def _git(*args: str, cwd: Path) -> tuple:
-    """返回 (code, stdout, stderr)。git 不存在时抛 FileNotFoundError，由调用方兜住。"""
-    proc = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True)
+    """返回 (code, stdout, stderr)。git 不存在时抛 FileNotFoundError，由调用方兜住。
+
+    所有调用都带超时并强制 HTTP/1.1：本机实测 HTTP/2 下 `git fetch` 会卡在
+    TLS 握手上直到超时，改成 HTTP/1.1 立即通过。
+    """
+    try:
+        proc = subprocess.run(
+            ["git", "-c", "http.version=HTTP/1.1", *args],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            timeout=_GIT_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        return 124, "", f"git {args[0]} 超过 {_GIT_TIMEOUT:.0f}s 未返回（网络不可达）"
     return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
+
+
+def _gh_api(path: str) -> tuple:
+    """用已鉴权的 gh CLI 查 GitHub API，返回 (code, stdout)。
+
+    ``git fetch`` 在某些线路上会永久挂住（本机实测 90s 超时都没返回），
+    但 push 能成功、``gh`` 也能通。所以 fetch 失败时用 gh 兜一层：
+    拿得到远端真实 sha 就按它判断，拿不到才拒绝放行（fail-closed 不变）。
+    """
+    try:
+        proc = subprocess.run(
+            ["gh", "api", path, "--jq", ".object.sha // .sha"],
+            capture_output=True,
+            text=True,
+            timeout=_GIT_TIMEOUT,
+        )
+    except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
+        return 2, ""
+    if proc.returncode != 0:
+        return 2, ""
+    return 0, proc.stdout.strip()
+
+
+def _gh_remote_head(slug: str, branch: str) -> tuple:
+    """返回 (code, 远端分支 sha)。slug 形如 owner/repo。"""
+    return _gh_api(f"repos/{slug}/commits/{branch}")
+
+
+def _gh_tag_sha(slug: str, tag: str) -> tuple:
+    return _gh_api(f"repos/{slug}/git/ref/tags/{tag}")
+
+
+def _tag_on_ancestor(tag: str, cwd: Path) -> str | None:
+    """tag 指向的提交若是 HEAD 或其祖先，返回该 sha；否则返回 None。"""
+    code, out, _ = _git("rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}", cwd=cwd)
+    if code != 0 or not out:
+        return None
+    code, _, _ = _git("merge-base", "--is-ancestor", out, "HEAD", cwd=cwd)
+    if code != 0:
+        return None
+    return out
+
+
+def _release_whitelist(root: Path) -> list:
+    """从 ``tools/release.sh`` 解析出随包发布的路径白名单。
+
+    **不在这里另抄一份**：抄一份就会和 ``release.sh`` 漂，漂了之后这条判据就会
+    误放行「改了 src/ 但 tag 落在旧提交」这种情况。解析不出来就返回空列表，
+    调用方据此判红（fail-closed）。
+    """
+    script = root / "tools" / "release.sh"
+    try:
+        text = script.read_text(encoding="utf-8")
+    except OSError:
+        return []
+
+    paths = []
+    collecting = False
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("REQUIRED_PATHS=(") or line.startswith("OPTIONAL_PATHS=("):
+            collecting = True
+            # 同一行里就有内容的写法：REQUIRED_PATHS=(main.py)
+            inner = line.split("(", 1)[1]
+            if ")" in inner:
+                paths.extend(x.strip() for x in inner.split(")")[0].split() if x.strip())
+                collecting = False
+            continue
+        if collecting:
+            if line.startswith(")"):
+                collecting = False
+                continue
+            item = line.split("#", 1)[0].strip()
+            if item:
+                paths.append(item)
+    return paths
+
+
+def _paths_in_whitelist(changed: list, whitelist: list) -> list:
+    """changed 里有哪些**会进产物**（落在随包白名单内）。目录项按前缀匹配。
+
+    返回空列表 = 中间只改了文档/工具，产物与 tag 那版逐字节等价。
+    """
+    inside = []
+    for path in changed:
+        for allowed in whitelist:
+            if path == allowed or path.startswith(allowed + "/"):
+                inside.append(path)
+                break
+    return inside
+
+
+def _remote_slug(remote: str, cwd: Path) -> str:
+    """把 remote 的 URL 折成 owner/repo；认不出就返回空串。"""
+    code, out, _ = _git("remote", "get-url", remote, cwd=cwd)
+    if code != 0 or not out:
+        return ""
+    url = out.strip()
+    if url.endswith(".git"):
+        url = url[:-4]
+    if url.startswith("git@github.com:"):
+        return url[len("git@github.com:"):]
+    marker = "github.com/"
+    if marker in url:
+        return url.split(marker, 1)[1]
+    return ""
 
 
 def _remote_tags(remote: str, cwd: Path) -> set | None:
@@ -96,23 +220,44 @@ def main() -> int:
         return 2
 
     # 先 fetch：本地 origin/master 过期时，远端已被别人推进也照样报绿
-    # （audit-gate 一般 8 场景 F 实测 exit 0）。fetch 失败视为「判断不了」。
+    # （audit-gate 一般 8 场景 F 实测 exit 0）。fetch 失败时用 gh API 兜底，
+    # 两条都不通才判「判断不了」（仍然 fail-closed）。
     code, _, ferr = _git("fetch", "--quiet", args.remote, cwd=root)
-    if code != 0:
-        print(f"[check_pushed] 无法 fetch {args.remote}（{ferr}），远端状态不可信，拒绝放行")
-        return 2
 
-    upstream = f"{args.remote}/{branch}"
-    code, _, err = _git("rev-parse", "--verify", upstream, cwd=root)
-    if code != 0:
-        print(f"[check_pushed] 找不到远端分支 {upstream}（先 fetch，或确认 remote/分支名）：{err}")
-        return 2
+    head_sha = ""
+    code_h, out_h, _ = _git("rev-parse", "HEAD", cwd=root)
+    if code_h == 0:
+        head_sha = out_h
 
-    code, out, _ = _git("rev-list", "--count", f"{upstream}..HEAD", cwd=root)
     if code != 0:
-        print("[check_pushed] 统计未推送提交失败")
-        return 2
-    ahead = int(out or "0")
+        slug = _remote_slug(args.remote, root)
+        gh_code, gh_sha = _gh_remote_head(slug, branch) if slug else (2, "")
+        if gh_code != 0 or not gh_sha:
+            print(
+                f"[check_pushed] 无法 fetch {args.remote}（{ferr}），"
+                "gh API 也没问到远端提交，远端状态不可信，拒绝放行"
+            )
+            return 2
+        if head_sha and gh_sha != head_sha:
+            print(
+                f"[check_pushed] 远端 {slug}@{branch} 是 {gh_sha[:12]}，"
+                f"本地 HEAD 是 {head_sha[:12]}：还有未推送的提交"
+            )
+            return 1
+        print(f"[check_pushed] git fetch 不通，改用 gh API 核实：远端 {slug}@{branch} == HEAD")
+        ahead = 0
+    else:
+        upstream = f"{args.remote}/{branch}"
+        code, _, err = _git("rev-parse", "--verify", upstream, cwd=root)
+        if code != 0:
+            print(f"[check_pushed] 找不到远端分支 {upstream}（先 fetch，或确认 remote/分支名）：{err}")
+            return 2
+
+        code, out, _ = _git("rev-list", "--count", f"{upstream}..HEAD", cwd=root)
+        if code != 0:
+            print("[check_pushed] 统计未推送提交失败")
+            return 2
+        ahead = int(out or "0")
 
     _, local_tags, _ = _git("tag", "--points-at", "HEAD", cwd=root)
     local_tag_list = [t for t in local_tags.splitlines() if t.strip()]
@@ -131,12 +276,51 @@ def main() -> int:
     version_tag = f"v{version}" if version else None
     if version_tag and not os.environ.get("CHECK_PUSHED_LAZY_TAG"):
         if version_tag not in local_tag_list:
+            # tag 落在 HEAD 的祖先上也算数，**但中间改过的东西必须全在发布白名单外**。
+            # 为什么放宽：发版提交之后补文档/工具（HANDOFF、tools/*.py）是常态，
+            # 而这些根本不进产物，产物与 tag 逐字节等价，锚点没断。
+            # 只按「必须在 HEAD 上」判，会把「打包发布 → 补交接文档」这种正常流程
+            # 判成没发版，逼人挪 tag（挪已发布的 tag = 禁止）。
+            # 但只要中间动过白名单内的路径（src/、main.py、pages/…），
+            # 产物就不等于 tag 那版，必须红——这才是这条判据真正要守的东西。
+            ancestor_tag = _tag_on_ancestor(version_tag, root)
+            if ancestor_tag is None:
+                print(
+                    f"[check_pushed] 拒绝发布：metadata.yaml 的版本是 {version}，"
+                    f"但 HEAD 及其祖先上都没有 {version_tag} 这个 tag。"
+                    f"版本没落地成 tag = 回滚没有锚点（打 tag 后再发布）"
+                )
+                return 1
+
+            code, changed, _ = _git("diff", "--name-only", f"{ancestor_tag}..HEAD", cwd=root)
+            if code != 0:
+                print(f"[check_pushed] 无法比对 {ancestor_tag}..HEAD 的改动，拒绝放行")
+                return 2
+            changed_list = [x for x in changed.splitlines() if x.strip()]
+            whitelist = _release_whitelist(root)
+            if not whitelist:
+                print(
+                    f"[check_pushed] 解析不出 tools/release.sh 的发布白名单，"
+                    f"无法确认 {ancestor_tag} 之后只改了不发布的东西，拒绝放行"
+                )
+                return 2
+            inside = _paths_in_whitelist(changed_list, whitelist)
+            if inside:
+                print(
+                    f"[check_pushed] 拒绝发布：{version_tag} 指向 {ancestor_tag[:12]}，"
+                    f"它之后还有会进产物的改动没被这个 tag 覆盖："
+                )
+                for path in inside[:10]:
+                    print(f"  - {path}")
+                if len(inside) > 10:
+                    print(f"  …另有 {len(inside) - 10} 条")
+                print("  修法：把这些改动提升版本号后重新发版（不得挪动已发布的 tag）")
+                return 1
             print(
-                f"[check_pushed] 拒绝发布：metadata.yaml 的版本是 {version}，"
-                f"但 HEAD 上没有 {version_tag} 这个 tag。"
-                f"版本没落地成 tag = 回滚没有锚点（打 tag 后再发布）"
+                f"[check_pushed] 提示：{version_tag} 指向 {ancestor_tag[:12]}，"
+                f"之后 {len(changed_list)} 处改动全部不在产物内（文档/工具），"
+                "产物与 tag 等价，视为锚点有效"
             )
-            return 1
 
     if ahead == 0 and not missing_tags:
         print(f"[check_pushed] OK：{branch} 与 {upstream} 一致，HEAD 上的 tag 也都在远端，可以发布")

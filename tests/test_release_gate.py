@@ -1055,6 +1055,31 @@ def _pushed_repo(tmp_path: Path) -> tuple:
         "> 审计：t · 可发布\n",
         encoding="utf-8",
     )
+    # check_pushed 从 release.sh 解析发布白名单；没有它就无法判断「tag 之后只改了
+    # 不发布的东西」，会走 fail-closed 分支。夹具必须带上同形的白名单。
+    tools_dir = work / "tools"
+    tools_dir.mkdir()
+    (tools_dir / "release.sh").write_text(
+        "REQUIRED_PATHS=(\n"
+        "  main.py\n"
+        "  src\n"
+        "  pages\n"
+        "  assets\n"
+        "  data/dishes.json\n"
+        "  data/gallery.json\n"
+        "  metadata.yaml\n"
+        "  _conf_schema.json\n"
+        "  menu.md\n"
+        "  README.md\n"
+        "  CHANGELOG.md\n"
+        "  LICENSE\n"
+        ")\n"
+        "OPTIONAL_PATHS=(\n"
+        "  requirements.txt\n"
+        "  intro.md\n"
+        ")\n",
+        encoding="utf-8",
+    )
     _git(work, "add", "-A")
     _git(work, "commit", "-m", "init")
     _git(work, "remote", "add", "origin", str(bare))
@@ -1102,6 +1127,78 @@ def test_check_pushed_lazy_tag_switch_allows_untagged(tmp_path: Path):
     work, _bare = _pushed_repo(tmp_path)
     proc = _run_pushed(work, CHECK_PUSHED_LAZY_TAG="1")
     assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_check_pushed_accepts_docs_only_commits_after_tag(tmp_path: Path):
+    """tag 之后只补了文档/工具 → 仍然放行。
+
+    真实流程就是这样：打包发版、打 tag，然后补 HANDOFF、改 tools/*.py。
+    这些都不进产物，产物与 tag 那版逐字节等价，锚点没断。
+    旧判据要求 tag 必须**指向 HEAD**，会把这种正常流程判成没发版，
+    逼人去挪已发布的 tag（规范禁止）。
+    """
+    work, _bare = _pushed_repo(tmp_path)
+    _git(work, "tag", "v0.2.0")
+    _git(work, "push", "origin", "v0.2.0")
+
+    (work / "HANDOFF.md").write_text("交接文档\n", encoding="utf-8")
+    (work / "tools" / "helper.py").write_text("# 工具\n", encoding="utf-8")
+    _git(work, "add", "-A")
+    _git(work, "commit", "-m", "补文档")
+    _git(work, "push", "origin", "master")
+
+    proc = _run_pushed(work)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "不在产物内" in proc.stdout
+
+
+@pytest.mark.parametrize(
+    "path, payload",
+    [
+        ("src/picker.py", "# 改了选菜逻辑\n"),
+        ("main.py", 'VERSION = "0.2.0"\n# 改了入口\n'),
+        ("pages/manage/app.js", "// 改了页面\n"),
+        ("data/dishes.json", "{}\n"),
+    ],
+)
+def test_check_pushed_rejects_shipped_changes_after_tag(tmp_path: Path, path: str, payload: str):
+    """tag 之后改了**会进产物**的文件 → 必须红。
+
+    这是放宽判据真正要守的东西：产物已经不等于 tag 那版，回滚锚点失效。
+    """
+    work, _bare = _pushed_repo(tmp_path)
+    (work / path).parent.mkdir(parents=True, exist_ok=True)
+    (work / path).write_text(payload, encoding="utf-8")
+    _git(work, "add", "-A")
+    _git(work, "commit", "-m", f"改 {path}")
+    _git(work, "tag", "v0.2.0")  # tag 落在这个改动上仍要测：下面再补一个产物内改动
+    _git(work, "push", "origin", "v0.2.0")
+
+    # tag 后再改一次产物内文件：tag 已不覆盖当前内容
+    (work / path).write_text(payload + "\n// 又改了\n", encoding="utf-8")
+    _git(work, "add", "-A")
+    _git(work, "commit", "-m", "tag 之后再改一次")
+    _git(work, "push", "origin", "master")
+
+    proc = _run_pushed(work)
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert path in proc.stdout
+
+
+def test_check_pushed_rejects_when_whitelist_missing(tmp_path: Path):
+    """解析不出发布白名单 → fail-closed（exit 2），不能默认放行。"""
+    work, _bare = _pushed_repo(tmp_path)
+    _git(work, "tag", "v0.2.0")
+    _git(work, "push", "origin", "v0.2.0")
+    (work / "HANDOFF.md").write_text("文档\n", encoding="utf-8")
+    _git(work, "add", "-A")
+    _git(work, "commit", "-m", "补文档")
+    _git(work, "push", "origin", "master")
+
+    (work / "tools" / "release.sh").unlink()
+    proc = _run_pushed(work)
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert "白名单" in proc.stdout
 
 
 def test_check_pushed_rejects_unreachable_remote(tmp_path: Path):

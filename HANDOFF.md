@@ -23,7 +23,7 @@
 
 ## 二、当前状态（一句话）
 
-0.1.2 已发版、已推 GitHub、已有 Release、生产机**已跑 0.1.2 并实测生效**（日志版本、进程启动时间、真实事件三条都核过）。五轮审计的必修项全部闭环，539 用例全绿。
+0.1.2 已发版、已推 GitHub、已有 Release、生产机**已跑 0.1.2 并实测生效**（日志版本、进程启动时间、真实事件三条都核过）。五轮审计的必修项全部闭环，545 用例全绿。
 
 | 项 | 值 |
 |---|---|
@@ -89,11 +89,11 @@ for handler in activated_handlers:
 
 | 门禁 | 结果 |
 |---|---|
-| `pytest tests -q` | **539 passed** |
-| `tools/check_test_count.py .` | 539 ≥ 基线 539 |
+| `pytest tests -q` | **545 passed** |
+| `tools/check_test_count.py .` | 545 ≥ 基线 545 |
 | `tools/check_no_cross_plugin_imports.py .` | 29 个文件，0 命中 |
 | `tools/check_version.py .` | 三处 0.1.2 一致 + 审计行「可发布」 |
-| `tools/check_pushed.py --path .` | OK（master 同步 + `v0.1.2` 在远端指向 HEAD） |
+| `tools/check_pushed.py --path .` | OK（master 同步 + `v0.1.2` 已在远端） |
 | `tools/verify_package.sh`（release.sh 5.5/6） | 顶层 `astrbot_plugin_eat_what/`、115 条目、8 个 `.py` 全 644、无密钥、无运行期文件 |
 | `node --check pages/manage/app.js` | OK |
 
@@ -110,6 +110,15 @@ PYTHON=/home/fsptd/文档/ChatGPT/.venv/bin/python OUT=/tmp/pkg.tgz bash tools/r
 - 工作区有未提交改动 → 拒绝打包；
 - `SKIP_TESTS=1` 与 `SKIP_PUSH_CHECK=1` 同时出现 → 拒绝（等于全部门禁失效）；
 - 产物顶层目录不是 `metadata.yaml` 的 `name:` → 拒绝。
+
+`check_pushed.py` 对 tag 的判据值得单独说：**tag 允许落在 HEAD 的祖先上，但祖先到 HEAD
+之间的改动必须全在发布白名单之外**（白名单从 `release.sh` 的 `REQUIRED_PATHS` /
+`OPTIONAL_PATHS` 解析，不另抄一份）。理由是发版之后补 `HANDOFF.md`、改 `tools/*.py`
+是常态，这些不进产物，产物与 tag 逐字节等价；而只要动过 `src/`、`main.py`、`pages/`、
+`data/` 里任何一处，就判红要求升版重发。判据写死成「tag 必须指向 HEAD」会把前者误判成
+没发版，逼人去挪已发布的 tag。
+
+`fetch` 不通时它会用已鉴权的 `gh api` 核实远端 sha，两条都不通才 fail-closed。
 
 `PACKAGE_ONLY=1` 只跳过「发布判定」（进度表、测试段），打包与产物自检照跑。
 它**不**跳过工作区干净检查——要跳得显式 `SKIP_DIRTY_CHECK=1`。
@@ -171,6 +180,8 @@ $PY -m pytest tests -q   # 先确认基线全绿，再改
 | 恢复 `stay_silent()` 里的 `stop_event()` | 6 |
 | 去掉官方通道 `clean_text` 判断 | 1 |
 | `release.sh` 退回包根摊文件 | 3 |
+| `check_pushed` 判据退回「tag 必须在 HEAD 上」 | 6 |
+| `check_pushed` 白名单判断取反 | 5 |
 | 删掉根 `conftest.py` | 1 |
 
 ---
