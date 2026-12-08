@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -28,10 +29,16 @@ def _git(*args: str, cwd: Path) -> tuple:
     return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
 
 
-def _remote_tags(remote: str, cwd: Path) -> set:
-    code, out, _ = _git("ls-remote", "--tags", remote, cwd=cwd)
+def _remote_tags(remote: str, cwd: Path) -> set | None:
+    """远端 tag 名集合；**问不到远端时返回 None**（不是空 set）。
+
+    返回空 set 会让「远端不可达 + HEAD 上本来就没有 tag」判成绿灯——
+    两个空集合相等，看起来一切正常（audit-gate 一般 8 场景 H 实测 exit 0）。
+    """
+    code, out, err = _git("ls-remote", "--tags", remote, cwd=cwd)
     if code != 0:
-        return set()
+        print(f"[check_pushed] 问不到远端 tag（{remote}）：{err}")
+        return None
     names = set()
     for line in out.splitlines():
         ref = line.split("\t")[-1].strip()
@@ -40,6 +47,20 @@ def _remote_tags(remote: str, cwd: Path) -> set:
         name = ref[len("refs/tags/"):]
         names.add(name[:-3] if name.endswith("^{}") else name)
     return names
+
+
+def _metadata_version(root: Path) -> str | None:
+    """metadata.yaml 的 version（读不出来返回 None，不做猜测）。"""
+    path = root / "metadata.yaml"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    for line in text.splitlines():
+        if line.strip().startswith("version:"):
+            value = line.split(":", 1)[1].strip().strip("\"'")
+            return value or None
+    return None
 
 
 def main() -> int:
@@ -74,6 +95,13 @@ def main() -> int:
         print("[check_pushed] HEAD 处于分离状态，无法判断该与哪个远端分支比对，拒绝放行")
         return 2
 
+    # 先 fetch：本地 origin/master 过期时，远端已被别人推进也照样报绿
+    # （audit-gate 一般 8 场景 F 实测 exit 0）。fetch 失败视为「判断不了」。
+    code, _, ferr = _git("fetch", "--quiet", args.remote, cwd=root)
+    if code != 0:
+        print(f"[check_pushed] 无法 fetch {args.remote}（{ferr}），远端状态不可信，拒绝放行")
+        return 2
+
     upstream = f"{args.remote}/{branch}"
     code, _, err = _git("rev-parse", "--verify", upstream, cwd=root)
     if code != 0:
@@ -89,7 +117,26 @@ def main() -> int:
     _, local_tags, _ = _git("tag", "--points-at", "HEAD", cwd=root)
     local_tag_list = [t for t in local_tags.splitlines() if t.strip()]
     pushed_tags = _remote_tags(args.remote, root)
+    if pushed_tags is None:
+        return 2
     missing_tags = [t for t in local_tag_list if t not in pushed_tags]
+
+    # 只查 `--points-at HEAD` 有个洞：**当前版本的 tag 根本不存在**时它也报「可以发布」。
+    # 仓库曾长期停在这个状态——metadata 是 0.1.1，v0.1.1 却指向旧提交 dccfe1c，
+    # HEAD 上没有任何 tag，门禁照样 exit 0（audit-gate 严重 1 实测）。
+    # 正确判据是：metadata.yaml 的版本必须已经落地成 `v<version>` tag，且指向 HEAD
+    # （旧版本的 tag 指向旧提交是**正常**的，不在检查范围内）。
+    # 环境变量 CHECK_PUSHED_LAZY_TAG=1 可用于「还没打 tag 的中间开发态」，正式发布必须去掉。
+    version = _metadata_version(root)
+    version_tag = f"v{version}" if version else None
+    if version_tag and not os.environ.get("CHECK_PUSHED_LAZY_TAG"):
+        if version_tag not in local_tag_list:
+            print(
+                f"[check_pushed] 拒绝发布：metadata.yaml 的版本是 {version}，"
+                f"但 HEAD 上没有 {version_tag} 这个 tag。"
+                f"版本没落地成 tag = 回滚没有锚点（打 tag 后再发布）"
+            )
+            return 1
 
     if ahead == 0 and not missing_tags:
         print(f"[check_pushed] OK：{branch} 与 {upstream} 一致，HEAD 上的 tag 也都在远端，可以发布")

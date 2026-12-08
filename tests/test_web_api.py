@@ -640,13 +640,21 @@ def test_thumb_png_source_is_encoded_as_jpeg(shop, monkeypatch):
 
 
 def test_thumb_undecodable_file_returns_error_not_500(shop, monkeypatch):
-    """扩展名合法但内容不是图片：必须 400 级 error，绝不能 500。"""
+    """扩展名合法但内容不是图片：必须 4xx error，绝不能 5xx。
+
+    这里断言的是「4xx 且不是 5xx」，不是写死 400：Gallery 现在会在加载阶段
+    用文件头魔数把这种文件判成不可用（`_check_image_content`），于是请求走到
+    `/thumb` 时它已经不在可用图库里，返回 404。两种都是 4xx，都符合「客户端
+    给了个不是图的文件」这个语义。写死 400 只是在锁某一个实现细节。
+    """
     api, _plugin, _ctx, _data, assets_dir = shop
     (assets_dir / "foods" / "broken.jpg").write_bytes(b"not an image at all")
     response = _thumb(api, monkeypatch, {"f": "broken.jpg"})
     body = _body(response)
     assert body["status"] == "error"
-    assert response.status_code == 400
+    assert 400 <= response.status_code < 500, (
+        f"不是图片的文件必须给 4xx（实际 {response.status_code}）"
+    )
 
 
 def test_thumb_cache_is_bounded(shop, monkeypatch):

@@ -7,7 +7,7 @@
 2. 源码使用 `astrbot.api.logger` 时，真实 logger 必须具备被调用的每个级别；
 3. 用到的标准库单调时钟/随机源都必须是可注入的真实类型（不许伪造随机数类）。
 
-注：本仓库的 tests/ 下没有给 astrbot 打桩的 conftest——三个模块都不 import
+注：本仓库没有给 astrbot 打桩的 conftest（根目录的 conftest.py 只做 ASTRBOT_ROOT 隔离，不替身任何模块）——三个模块都不 import
 AstrMessageEvent / MessageChain / filter，只用到 ``astrbot.api.logger``，
 且导入失败时回落标准库 logger，因此**不需要**且**不应该**造框架假件。
 """
@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import ast
 import inspect
+import os
 import re
+import sys
 from pathlib import Path
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
@@ -195,3 +197,60 @@ def test_dish_fields_and_meals_are_frozen():
     assert dishbook.MEALS == ("breakfast", "lunch", "dinner", "latenight")
     assert dishbook.SOURCES == ("builtin", "user")
     assert dishbook.MAX_NAME_LENGTH == 24
+
+
+# ---------------------------------------------------------------------------
+# 守门测试：conftest.py 必须在任何 import 之前把 ASTRBOT_ROOT 指向临时目录
+#
+# 事故形状：AstrBot 的 get_astrbot_root() 在没有环境变量时回落 os.getcwd()，
+# 而 pytest 的 cwd 就是插件根 → 框架把含 dashboard 密码哈希与 api_key 的
+# data/cmd_config.json 写进插件目录。审计实测 11/11 个测试文件单独跑都会污染。
+# ---------------------------------------------------------------------------
+
+
+def test_conftest_isolates_astrbot_root_before_imports():
+    """conftest.py 必须存在，且在没有环境变量时兜住 ASTRBOT_ROOT。"""
+    conftest = Path(__file__).resolve().parent.parent / "conftest.py"
+    assert conftest.is_file(), (
+        "conftest.py 不见了：单独跑任何一个测试文件都会把含密钥的 "
+        "data/cmd_config.json 写进插件目录"
+    )
+    source = conftest.read_text(encoding="utf-8")
+    assert "ASTRBOT_ROOT" in source, "conftest.py 没有设置 ASTRBOT_ROOT"
+    assert "mkdtemp" in source, "conftest.py 没有把 ASTRBOT_ROOT 指到临时目录"
+    assert "setdefault" in source, (
+        "conftest.py 应使用 setdefault：显式指定的 ASTRBOT_ROOT 必须优先"
+    )
+
+
+def test_running_without_conftest_would_pollute(tmp_path):
+    """举证：没有 ASTRBOT_ROOT 时，框架确实会把配置写进 cwd。
+
+    这条是本目录那套门禁的「为什么」——不跑它，下一个人会以为 conftest 可有可无。
+    """
+    import subprocess
+
+    probe = tmp_path / "probe.py"
+    probe.write_text(
+        "from astrbot.core.utils.astrbot_path import get_astrbot_data_path\n"
+        "import os\n"
+        "print(os.environ.get('ASTRBOT_ROOT', '<unset>'))\n"
+        "print(get_astrbot_data_path())\n",
+        encoding="utf-8",
+    )
+    env = {k: v for k, v in os.environ.items() if k != "ASTRBOT_ROOT"}
+    proc = subprocess.run(
+        [sys.executable, str(probe)],
+        cwd=str(tmp_path),
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    if proc.returncode != 0:
+        pytest.skip(f"探针跑不起来（{proc.stderr[:200]}），本条不假绿")
+    lines = proc.stdout.strip().splitlines()
+    assert lines[0] == "<unset>", f"环境没清干净，探针前提不成立：{lines}"
+    assert str(tmp_path) in lines[1], (
+        f"没有 ASTRBOT_ROOT 时数据路径没落到 cwd，本条的前提变了：{lines[1]}"
+    )

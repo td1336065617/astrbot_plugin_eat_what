@@ -1,0 +1,965 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "xiaolongbao",
+      "name": "小笼包",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "xiaolongbao soup dumpling"
+      ]
+    },
+    {
+      "id": "shengjianbao",
+      "name": "生煎包",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "shengjian bao pan fried bun"
+      ]
+    },
+    {
+      "id": "doujiangyoutiao",
+      "name": "豆浆油条",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "youtiao soy milk"
+      ]
+    },
+    {
+      "id": "pidanshourouzhou",
+      "name": "皮蛋瘦肉粥",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "century egg pork congee"
+      ]
+    },
+    {
+      "id": "jianbingguozi",
+      "name": "煎饼果子",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "jianbing"
+      ]
+    },
+    {
+      "id": "hulatang",
+      "name": "胡辣汤",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "hu la tang soup"
+      ]
+    },
+    {
+      "id": "changfen",
+      "name": "肠粉",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "rice noodle roll"
+      ]
+    },
+    {
+      "id": "doufunao",
+      "name": "豆腐脑",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "tofu pudding"
+      ]
+    },
+    {
+      "id": "baozi",
+      "name": "包子",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "lunch"
+      ]
+    },
+    {
+      "id": "shaomai",
+      "name": "烧麦",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "shumai"
+      ]
+    },
+    {
+      "id": "zhengjiao",
+      "name": "蒸饺",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "steamed dumpling"
+      ]
+    },
+    {
+      "id": "guotie",
+      "name": "锅贴",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "potsticker"
+      ]
+    },
+    {
+      "id": "tangyuan",
+      "name": "汤圆",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "glutinous rice ball"
+      ]
+    },
+    {
+      "id": "guilinmifen",
+      "name": "桂林米粉",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "guilin rice noodle"
+      ]
+    },
+    {
+      "id": "reganmian",
+      "name": "热干面",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "hot dry noodles wuhan"
+      ]
+    },
+    {
+      "id": "lanzhoulamian",
+      "name": "兰州拉面",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "lamian beef noodle"
+      ]
+    },
+    {
+      "id": "youtiao",
+      "name": "油条",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "chinese fried dough stick"
+      ]
+    },
+    {
+      "id": "danta",
+      "name": "蛋挞",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "lunch"
+      ]
+    },
+    {
+      "id": "sanmingzhi",
+      "name": "三明治",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "sandwich"
+      ]
+    },
+    {
+      "id": "yanmaizhou",
+      "name": "燕麦粥",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "oatmeal porridge"
+      ]
+    },
+    {
+      "id": "baizhou",
+      "name": "白粥",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "rice congee"
+      ]
+    },
+    {
+      "id": "mantou",
+      "name": "馒头",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "mantou steamed bread"
+      ]
+    },
+    {
+      "id": "huajuan",
+      "name": "花卷",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "steamed twisted roll"
+      ]
+    },
+    {
+      "id": "jidanguanbing",
+      "name": "鸡蛋灌饼",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "egg filled pancake"
+      ]
+    },
+    {
+      "id": "shouzhuabing",
+      "name": "手抓饼",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "hand grabbed pancake"
+      ]
+    },
+    {
+      "id": "congyoubing",
+      "name": "葱油饼",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "scallion pancake"
+      ]
+    },
+    {
+      "id": "roujiamo",
+      "name": "肉夹馍",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "lunch"
+      ]
+    },
+    {
+      "id": "chayedan",
+      "name": "茶叶蛋",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "tea egg"
+      ]
+    },
+    {
+      "id": "danbing",
+      "name": "蛋饼",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "egg pancake"
+      ]
+    },
+    {
+      "id": "hongshaorou",
+      "name": "红烧肉",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "dinner"
+      ]
+    },
+    {
+      "id": "gongbaojiding",
+      "name": "宫保鸡丁",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "kung pao chicken"
+      ]
+    },
+    {
+      "id": "mapodoufu",
+      "name": "麻婆豆腐",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "mapo tofu"
+      ]
+    },
+    {
+      "id": "yuxiangrousi",
+      "name": "鱼香肉丝",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "yuxiang shredded pork"
+      ]
+    },
+    {
+      "id": "huiguorou",
+      "name": "回锅肉",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "twice cooked pork"
+      ]
+    },
+    {
+      "id": "tangculiji",
+      "name": "糖醋里脊",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "sweet and sour pork"
+      ]
+    },
+    {
+      "id": "fanqiechaodan",
+      "name": "番茄炒蛋",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "tomato scrambled egg"
+      ]
+    },
+    {
+      "id": "disanxian",
+      "name": "地三鲜",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "di san xian"
+      ]
+    },
+    {
+      "id": "suanlatudousi",
+      "name": "酸辣土豆丝",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "shredded potato"
+      ]
+    },
+    {
+      "id": "ganguohuacai",
+      "name": "干锅花菜",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "dry pot cauliflower"
+      ]
+    },
+    {
+      "id": "kelejichi",
+      "name": "可乐鸡翅",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "cola chicken wings"
+      ]
+    },
+    {
+      "id": "tangcupaigu",
+      "name": "糖醋排骨",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "sweet and sour spare ribs"
+      ]
+    },
+    {
+      "id": "maoxuewang",
+      "name": "毛血旺",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "dinner"
+      ]
+    },
+    {
+      "id": "shuizhuyu",
+      "name": "水煮鱼",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "dinner"
+      ]
+    },
+    {
+      "id": "suancaiyu",
+      "name": "酸菜鱼",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "dinner"
+      ]
+    },
+    {
+      "id": "laziji",
+      "name": "辣子鸡",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "sichuan spicy chicken"
+      ]
+    },
+    {
+      "id": "huangmenji",
+      "name": "黄焖鸡",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "braised chicken rice"
+      ]
+    },
+    {
+      "id": "baozaifan",
+      "name": "煲仔饭",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "claypot rice"
+      ]
+    },
+    {
+      "id": "danchaofan",
+      "name": "蛋炒饭",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "latenight"
+      ]
+    },
+    {
+      "id": "jiaozi",
+      "name": "饺子",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "dinner"
+      ]
+    },
+    {
+      "id": "huntun",
+      "name": "馄饨",
+      "meals": [
+        "breakfast"
+      ],
+      "aliases": [
+        "lunch"
+      ]
+    },
+    {
+      "id": "zhajiangmian",
+      "name": "炸酱面",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "zhajiang noodle"
+      ]
+    },
+    {
+      "id": "dandanmian",
+      "name": "担担面",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "dan dan noodles"
+      ]
+    },
+    {
+      "id": "chongqingxiaomian",
+      "name": "重庆小面",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "chongqing noodles"
+      ]
+    },
+    {
+      "id": "luosifen",
+      "name": "螺蛳粉",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "latenight"
+      ]
+    },
+    {
+      "id": "malaxiangguo",
+      "name": "麻辣香锅",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "latenight"
+      ]
+    },
+    {
+      "id": "gaijiaofan",
+      "name": "盖浇饭",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "rice with topping"
+      ]
+    },
+    {
+      "id": "galijifan",
+      "name": "咖喱鸡饭",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "curry chicken rice"
+      ]
+    },
+    {
+      "id": "niuroumian",
+      "name": "牛肉面",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "beef noodle soup"
+      ]
+    },
+    {
+      "id": "tieban niurou",
+      "name": "铁板牛肉",
+      "meals": [
+        "lunch"
+      ],
+      "aliases": [
+        "teppanyaki beef"
+      ]
+    },
+    {
+      "id": "huoguo",
+      "name": "火锅",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "chinese hot pot"
+      ]
+    },
+    {
+      "id": "beijingkaoya",
+      "name": "北京烤鸭",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "peking duck"
+      ]
+    },
+    {
+      "id": "xiaolongxia",
+      "name": "小龙虾",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "latenight"
+      ]
+    },
+    {
+      "id": "shaokao",
+      "name": "烧烤",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "latenight"
+      ]
+    },
+    {
+      "id": "malatang",
+      "name": "麻辣烫",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "latenight"
+      ]
+    },
+    {
+      "id": "baiqieji",
+      "name": "白切鸡",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "white cut chicken"
+      ]
+    },
+    {
+      "id": "chashao",
+      "name": "叉烧",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "char siu"
+      ]
+    },
+    {
+      "id": "shaoe",
+      "name": "烧鹅",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "roast goose"
+      ]
+    },
+    {
+      "id": "qingzhengluyu",
+      "name": "清蒸鲈鱼",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "steamed sea bass"
+      ]
+    },
+    {
+      "id": "dongporou",
+      "name": "东坡肉",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "dongpo pork"
+      ]
+    },
+    {
+      "id": "shizitou",
+      "name": "狮子头",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "lion head meatball"
+      ]
+    },
+    {
+      "id": "sanbeiji",
+      "name": "三杯鸡",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "three cup chicken"
+      ]
+    },
+    {
+      "id": "yanjuji",
+      "name": "盐焗鸡",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "salt baked chicken"
+      ]
+    },
+    {
+      "id": "luwei",
+      "name": "卤味",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "latenight"
+      ]
+    },
+    {
+      "id": "zhuduji",
+      "name": "猪肚鸡",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "pork tripe chicken soup"
+      ]
+    },
+    {
+      "id": "suantangyu",
+      "name": "酸汤鱼",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "sour soup fish"
+      ]
+    },
+    {
+      "id": "duojiaoyutou",
+      "name": "剁椒鱼头",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "steamed fish head chili"
+      ]
+    },
+    {
+      "id": "ganguoniuwa",
+      "name": "干锅牛蛙",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "dry pot frog"
+      ]
+    },
+    {
+      "id": "tieguodun",
+      "name": "铁锅炖",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "iron pot stew"
+      ]
+    },
+    {
+      "id": "yangrouchuan",
+      "name": "羊肉串",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "latenight"
+      ]
+    },
+    {
+      "id": "kaoyu",
+      "name": "烤鱼",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "grilled fish"
+      ]
+    },
+    {
+      "id": "suanrongshanbei",
+      "name": "蒜蓉扇贝",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "garlic scallop"
+      ]
+    },
+    {
+      "id": "huajiafen",
+      "name": "花甲粉",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "clam vermicelli"
+      ]
+    },
+    {
+      "id": "dapanji",
+      "name": "大盘鸡",
+      "meals": [
+        "dinner"
+      ],
+      "aliases": [
+        "lunch"
+      ]
+    },
+    {
+      "id": "guandongzhu",
+      "name": "关东煮",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "oden"
+      ]
+    },
+    {
+      "id": "zhajipijiu",
+      "name": "炸鸡啤酒",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "fried chicken beer"
+      ]
+    },
+    {
+      "id": "chaofen",
+      "name": "炒粉",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "fried rice noodle"
+      ]
+    },
+    {
+      "id": "chaomian",
+      "name": "炒面",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "fried noodles"
+      ]
+    },
+    {
+      "id": "kaoshenghao",
+      "name": "烤生蚝",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "grilled oyster"
+      ]
+    },
+    {
+      "id": "kaolengmian",
+      "name": "烤冷面",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "grilled cold noodle"
+      ]
+    },
+    {
+      "id": "tiebandoufu",
+      "name": "铁板豆腐",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "teppan tofu"
+      ]
+    },
+    {
+      "id": "luzhu",
+      "name": "卤煮",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "luzhu"
+      ]
+    },
+    {
+      "id": "paomian",
+      "name": "泡面",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "instant noodles"
+      ]
+    },
+    {
+      "id": "chuanchuanxiang",
+      "name": "串串香",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "chuanchuan"
+      ]
+    },
+    {
+      "id": "choudoufu",
+      "name": "臭豆腐",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "stinky tofu"
+      ]
+    },
+    {
+      "id": "zhangyuxiaowanzi",
+      "name": "章鱼小丸子",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "takoyaki"
+      ]
+    },
+    {
+      "id": "zhachuan",
+      "name": "炸串",
+      "meals": [
+        "latenight"
+      ],
+      "aliases": [
+        "fried skewers"
+      ]
+    }
+  ]
+}

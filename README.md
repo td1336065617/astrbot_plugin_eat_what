@@ -25,7 +25,7 @@ AstrBot 后台「插件配置」里可改：
 | 配置项 | 默认 | 说明 |
 | --- | --- | --- |
 | `enable_images` | 开 | 关闭后只发文字推荐 |
-| `cooldown_seconds` | 3 | 同一用户冷却；0 = 不限制 |
+| `cooldown_seconds` | 3 | 同一用户在同一群的冷却；0 = 不限制 |
 | `avoid_repeat` | 开 | 同一会话近期不重复推荐同一道菜 |
 | `recent_window` | 5 | 记住最近几道（1–20） |
 | `default_meal` | 智能判断 | 可改为全时段随机或固定某一餐 |

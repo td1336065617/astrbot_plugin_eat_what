@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -27,6 +28,19 @@ except Exception as exc:  # noqa: BLE001 - 导入失败必须留痕
 
 #: 允许的图片扩展名（小写）
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp")
+
+#: 各后缀对应的文件头魔数。只验后缀不验内容时，0 字节文件、文本文件、
+#: 截断的 JPEG 都会被判成「可用」，用户点进去看到的是破图（audit-picker 一般 4）。
+#: JPEG 只认 SOI（FF D8 FF），因为它的后续段差异很大；PNG/WebP 的签名是定长。
+IMAGE_MAGIC = {
+    ".jpg": (b"\xff\xd8\xff",),
+    ".jpeg": (b"\xff\xd8\xff",),
+    ".png": (b"\x89PNG\r\n\x1a\n",),
+    ".webp": (b"RIFF",),
+}
+
+#: 读文件头多少字节。WebP 还要额外校验第 8~12 字节是 "WEBP"。
+_MAGIC_READ_BYTES = 16
 
 #: 图库数据文件名与版本
 GALLERY_FILENAME = "gallery.json"
@@ -122,7 +136,80 @@ class Gallery:
                 resolved,
             )
             return f"文件状态探测失败（{type(exc).__name__}: {exc}）", None
+
+        # 内容校验：后缀对不代表内容是图。这里只读前 16 字节判断魔数。
+        reason = self._check_image_content(resolved, candidate.suffix.lower())
+        if reason:
+            return reason, None
         return "", resolved
+
+    @staticmethod
+    def _check_image_content(path: Path, suffix: str) -> str:
+        """返回拒绝原因；内容看起来像图时返回空串。
+
+        只判「开头几字节对不对」这种**廉价且不会误杀**的检查：
+        能挡住 0 字节、纯文本、被截断到只剩文件头的文件；不试图解码整张图。
+        """
+        try:
+            size = path.stat().st_size
+        except OSError as exc:  # noqa: BLE001 - 统计失败按不可用处理但要留痕
+            logger.warning("图片大小探测失败（%s）：%s（文件 %s）", type(exc).__name__, exc, path)
+            return f"大小探测失败（{type(exc).__name__}: {exc}）"
+        if size == 0:
+            return "文件是空的（0 字节）"
+        try:
+            with path.open("rb") as handle:
+                head = handle.read(_MAGIC_READ_BYTES)
+        except OSError as exc:  # noqa: BLE001 - 读不到按不可用处理但要留痕
+            logger.warning("读取图片文件头失败（%s）：%s（文件 %s）", type(exc).__name__, exc, path)
+            return f"读取文件头失败（{type(exc).__name__}: {exc}）"
+
+        magics = IMAGE_MAGIC.get(suffix)
+        if not magics:
+            return ""
+        if not any(head.startswith(magic) for magic in magics):
+            return (
+                f"文件内容不是 {suffix} 图片（文件头 {head[:8].hex()}，"
+                f"期望以 {magics[0].hex()} 开头）"
+            )
+        if suffix == ".webp" and head[8:12] != b"WEBP":
+            return f"WebP 文件头缺少 WEBP 标记（第 8~12 字节是 {head[8:12].hex()}）"
+        return Gallery._check_image_tail(path, suffix)
+
+    @staticmethod
+    def _check_image_tail(path: Path, suffix: str) -> str:
+        """看文件结尾对不对。
+
+        只查文件头挡不住「被截断」的文件——截断到只剩文件头的 JPEG 魔数完全合法，
+        但发送时适配器读不出图（audit-picker 一般 5 实测 24 字节的截断 JPEG
+        被判为 available）。JPEG 必须以 EOI（FF D9）结尾、PNG 必须以 IEND 块结尾，
+        两者都是定长判断，seek 到末尾读几个字节即可，零依赖、零解码。
+        """
+        tail_magic = {
+            ".jpg": b"\xff\xd9",
+            ".jpeg": b"\xff\xd9",
+            ".png": b"IEND\xaeB`\x82",
+        }
+        want = tail_magic.get(suffix)
+        if want is None:
+            return ""
+        try:
+            with path.open("rb") as handle:
+                handle.seek(0, os.SEEK_END)
+                size = handle.tell()
+                if size < len(want):
+                    return f"文件太短（{size} 字节），不可能是完整图片"
+                handle.seek(-len(want), os.SEEK_END)
+                tail = handle.read(len(want))
+        except OSError as exc:  # noqa: BLE001 - 读不到按不可用处理但要留痕
+            logger.warning("读取图片结尾失败（%s）：%s（文件 %s）", type(exc).__name__, exc, path)
+            return f"读取文件尾失败（{type(exc).__name__}: {exc}）"
+        if tail != want:
+            return (
+                f"文件结尾不是 {suffix} 的结束标记（实际 {tail.hex()}，"
+                f"期望以 {want.hex()} 结尾）：文件可能被截断"
+            )
+        return ""
 
     # ------------------------------------------------------------------ 读取
 
@@ -167,11 +254,21 @@ class Gallery:
             self._loaded = True
             return self._items
 
+        raw_keys: Dict[str, str] = {}
         for filename, meta in raw_items.items():
             name = str(filename or "").strip()
             if not name:
                 logger.warning("图库清单里有空文件名条目，已跳过")
                 continue
+            # strip() 会把 "good.jpg" 与 " good.jpg" 折成同一个键：后者静默覆盖前者，
+            # 而清单里明明写了两条不同的元数据（audit-picker 一般 5）。这种情况必须留痕。
+            if name in raw_keys and raw_keys[name] != str(filename):
+                logger.warning(
+                    "图库清单里 %r 与 %r 去掉首尾空格后是同一条目，后者会覆盖前者",
+                    raw_keys[name][:80],
+                    str(filename)[:80],
+                )
+            raw_keys[name] = str(filename)
             try:
                 reason, path = self._resolve_image(name)
             except Exception as exc:  # noqa: BLE001 - 单条坏数据不得拖垮整库

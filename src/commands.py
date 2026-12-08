@@ -279,7 +279,7 @@ def render_menu(
     """``吃什么菜单`` 的正文：图库/菜品统计 + 可用指令提示。"""
     counts = [f"{MEAL_LABELS[meal]} {int(by_meal.get(meal, 0) or 0)}" for meal in MEALS]
     lines = [
-        "🍽 吃点什么 · 吃货菜单",
+        "🍽 吃点什么 · 吃什么菜单",
         f"📚 菜品：共 {int(total)} 道（{' · '.join(counts)}）",
         f"🖼 图库：{int(gallery_available)} 张可用 / {int(gallery_total)} 张在册",
         "━" * 12,
@@ -287,8 +287,8 @@ def render_menu(
         "• 吃点什么 ─ 按时段随机推荐一道菜",
         "• 早餐吃点什么 ─ 从早餐里抽（豆浆油条、小笼包、肠粉…）",
         "• 午餐吃点什么 ─ 从午餐里抽（红烧肉、宫保鸡丁、黄焖鸡…）",
-        "• 晚餐吃点什么 ─ 从晚餐里抽（火锅、烤鸭、清蒸鲈鱼…）",
-        "• 夜宵吃点什么 ─ 从夜宵里抽（烧烤、小龙虾、螺蛳粉…）",
+        "• 晚餐吃点什么 ─ 从晚餐里抽（火锅、北京烤鸭、清蒸鲈鱼…）",
+        "• 夜宵吃点什么 ─ 从夜宵里抽（烤冷面、关东煮、花甲粉…）",
         "• 食物图 ─ 随机一张实拍图（食物图 / 来个食物图 同义）",
     ]
     if menu_enabled:
@@ -414,7 +414,11 @@ class CommandRouter:
         user_id = _safe_get(event, "get_sender_id", "")
         session_key = normalize_session_key(platform_id, group_id, user_id)
 
-        cooldown_key = f"{platform_id}:uid:{user_id}" if platform_id else f"uid:{user_id}"
+        # 冷却粒度必须**同时含群和用户**（audit-picker 严重 1）：
+        #   - 只按 platform+user：同一个人在不同群会互相压制（A 群吃完 B 群问就静默）；
+        #   - 只用 session_key：同群多人共用一个冷却（甲吃完，乙再问也静默）。
+        # 所以是「会话 + 用户」两段叠加。
+        cooldown_key = f"{session_key}:uid:{user_id}" if user_id else session_key
         if not self.cooldown.allow(cooldown_key, settings["cooldown_seconds"]):
             logger.debug("冷却中，静默忽略（%s）", cooldown_key)
             return None

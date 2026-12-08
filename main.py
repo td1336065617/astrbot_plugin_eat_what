@@ -40,7 +40,7 @@ except ImportError:  # pragma: no cover - 兼容以模块方式直接导入
     from src.platform_compat import deliver, stay_silent
     from src.web_api import WebApi
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 PLUGIN_NAME = "astrbot_plugin_eat_what"
 VERSION = __version__
@@ -62,6 +62,12 @@ SUPPORTED_MESSAGE_TYPES = EventMessageType.GROUP_MESSAGE | EventMessageType.PRIV
 
 class EatWhat(Star):
     """发「吃点什么」就回一道菜和一张实拍图。"""
+
+    #: 版本号对外的唯一来源：``src/web_api.py`` 的 summary 接口读它转给管理页，
+    #: 页面不再硬编码（0.1.1 之前 ``pages/manage/index.html`` 写死了 v0.1.0，
+    #: 每发一版就漂一次）。只在这里引 ``__version__``，不另开一份字面量，
+    #: 免得 ``tools/check_version.py`` 的三处一致校验多出一个真相源。
+    version = __version__
 
     def __init__(self, context: Context, config: Optional[Mapping[str, Any]] = None) -> None:
         super().__init__(context)

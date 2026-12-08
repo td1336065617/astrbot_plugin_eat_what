@@ -53,8 +53,29 @@ def _write_gallery(data_dir: Path, items: dict, version: int = GALLERY_VERSION) 
     )
 
 
-def _touch(path: Path, payload: bytes = b"\xff\xd8\xff\xe0fakejpeg") -> Path:
+#: 一个「内容自洽」的最小假图：文件头 + 结尾标记都合法。
+#: 只写文件头的话，Gallery 的内容校验会判它「被截断」——那不是误杀，
+#: 截断的图真发不出去。所以夹具必须造假得像样。
+FAKE_JPEG = b"\xff\xd8\xff\xe0fakejpeg-payload" + b"\x00" * 8 + b"\xff\xd9"
+FAKE_PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16 + b"IEND\xaeB`\x82"
+FAKE_WEBP = b"RIFF" + b"\x00" * 4 + b"WEBP" + b"\x00" * 8
+FAKE_BY_SUFFIX = {
+    ".jpg": FAKE_JPEG,
+    ".jpeg": FAKE_JPEG,
+    ".png": FAKE_PNG,
+    ".webp": FAKE_WEBP,
+}
+
+
+def _fake_image(suffix: str = ".jpg") -> bytes:
+    """按后缀给出内容合法的假图（Gallery 会校验文件头与结尾标记）。"""
+    return FAKE_BY_SUFFIX.get(suffix, FAKE_JPEG)
+
+
+def _touch(path: Path, payload: bytes | None = None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
+    if payload is None:
+        payload = _fake_image(path.suffix.lower())
     path.write_bytes(payload)
     return path
 
@@ -331,7 +352,7 @@ def test_load_survives_overlong_filename_entry(tmp_path):
     """300 字符的键会让 os.stat 抛 OSError(Errno 36)，必须被收敛成「不可用」。"""
     assets = tmp_path / "assets"
     (assets / "foods").mkdir(parents=True)
-    (assets / "foods" / "good.jpg").write_bytes(b"\xff\xd8\xff" + b"0" * 64)
+    (assets / "foods" / "good.jpg").write_bytes(_fake_image(".jpg"))
     _write_gallery(
         tmp_path,
         {
@@ -352,7 +373,7 @@ def test_load_survives_entries_with_any_bad_value(tmp_path):
     """多种坏条目同时存在：扩展名非法、空名、元数据非对象，全部跳过且不影响合法图。"""
     assets = tmp_path / "assets"
     (assets / "foods").mkdir(parents=True)
-    (assets / "foods" / "ok.jpg").write_bytes(b"\xff\xd8\xff" + b"0" * 32)
+    (assets / "foods" / "ok.jpg").write_bytes(_fake_image(".jpg"))
     _write_gallery(
         tmp_path,
         {
@@ -388,8 +409,103 @@ def test_image_path_never_raises(tmp_path, bad):
     """契约：image_path() 对任何输入都返回 None 而不抛（审计 G1 的不一致点）。"""
     assets = tmp_path / "assets"
     (assets / "foods").mkdir(parents=True)
-    (assets / "foods" / "real.jpg").write_bytes(b"\xff\xd8\xff")
+    (assets / "foods" / "real.jpg").write_bytes(_fake_image(".jpg"))
     _write_gallery(tmp_path, {"real.jpg": {"title": "真图"}})
     gallery = Gallery(assets, tmp_path)
     gallery.load()
     assert gallery.image_path(bad) is None
+
+
+# ------------------------------------------------- 文件内容校验（audit-picker 一般 4/5）
+
+
+@pytest.mark.parametrize(
+    "payload, why",
+    [
+        (b"", "0 字节文件"),
+        (b"this is not a jpeg at all", "纯文本冒充图片"),
+        (b"\xff\xd8\xff\xe0" + b"\x00" * 20, "截断到只剩文件头的 JPEG"),
+        (b"\x89PNG\r\n\x1a\n" + b"\x00" * 8, "没有 IEND 的 PNG"),
+        (b"RIFF\x00\x00\x00\x00NOPE" + b"\x00" * 8, "RIFF 头但第 8~12 字节不是 WEBP"),
+    ],
+)
+def test_load_rejects_files_that_are_not_really_images(gallery_env, payload: bytes, why: str):
+    """后缀对但内容不是图：必须判不可用。
+
+    改之前这三种全部 ``available=True``——用户点进去看到的是破图，
+    而日志里写着「图库加载完成：3 条，可用 3 条」。
+    """
+    assets_dir, data_dir, _grab = gallery_env
+    suffix = ".png" if payload.startswith(b"\x89PNG") else (
+        ".webp" if payload.startswith(b"RIFF") else ".jpg"
+    )
+    (assets_dir / "foods" / f"bad{suffix}").write_bytes(payload)
+    _write_gallery(data_dir, {f"bad{suffix}": {"title": why}})
+
+    gallery = Gallery(assets_dir, data_dir)
+    gallery.load()
+
+    assert gallery.all()[f"bad{suffix}"]["available"] is False, f"{why} 被判成可用了"
+    assert gallery.image_path(f"bad{suffix}") is None, f"{why} 仍能解析出路径"
+
+
+def test_load_accepts_well_formed_images(gallery_env):
+    """对照：文件头与结尾标记都合法的图必须仍然可用（防矫枉过正）。"""
+    assets_dir, data_dir, _grab = gallery_env
+    for suffix, payload in FAKE_BY_SUFFIX.items():
+        (assets_dir / "foods" / f"ok{suffix}").write_bytes(payload)
+    _write_gallery(data_dir, {f"ok{s}": {"title": "合法"} for s in FAKE_BY_SUFFIX})
+
+    gallery = Gallery(assets_dir, data_dir)
+    gallery.load()
+
+    assert gallery.stats()["available"] == len(FAKE_BY_SUFFIX), (
+        f"合法图被误杀：{[n for n, v in gallery.all().items() if not v['available']]}"
+    )
+
+
+def test_real_gallery_is_fully_available():
+    """真实 88 张图必须全部通过内容校验（误杀的最终防线）。"""
+    gallery = Gallery(PLUGIN_ROOT / "assets", PLUGIN_ROOT / "data")
+    gallery.load()
+    stats = gallery.stats()
+    assert stats["available"] == stats["total"], (
+        f"真实图库被误杀：{[n for n, v in gallery.all().items() if not v['available']][:5]}"
+    )
+    assert stats["total"] == 88, f"图库条目数变了：{stats['total']}"
+
+
+def test_load_warns_when_whitespace_variants_collide(gallery_env):
+    """``"good.jpg"`` 与 ``" good.jpg"`` 折成同一键时必须留痕。
+
+    不加告警的话，两条元数据里后者静默覆盖前者，而清单读起来像有两条
+    （audit-picker 一般 5）。这里只要求「可见」，不改变既有合并行为。
+    """
+    assets_dir, data_dir, grab = gallery_env
+    (assets_dir / "foods" / "good.jpg").write_bytes(_fake_image(".jpg"))
+    _write_gallery(
+        data_dir,
+        {"good.jpg": {"title": "前一条"}, " good.jpg": {"title": "后一条"}},
+    )
+
+    gallery = Gallery(assets_dir, data_dir)
+    gallery.load()
+
+    assert any("去掉首尾空格后是同一条目" in msg for msg in grab.messages), (
+        f"空白变体合并没有告警，日志里只有：{grab.messages}"
+    )
+    assert gallery.stats()["total"] == 1, "合并后应只有 1 条（既有行为，不顺带改）"
+
+
+def test_load_does_not_warn_for_normal_entries(gallery_env):
+    """对照：键里没有多余空白时不许刷告警。"""
+    assets_dir, data_dir, grab = gallery_env
+    (assets_dir / "foods" / "a.jpg").write_bytes(_fake_image(".jpg"))
+    (assets_dir / "foods" / "b.jpg").write_bytes(_fake_image(".jpg"))
+    _write_gallery(data_dir, {"a.jpg": {"title": "A"}, "b.jpg": {"title": "B"}})
+
+    gallery = Gallery(assets_dir, data_dir)
+    gallery.load()
+
+    assert not any("去掉首尾空格后是同一条目" in msg for msg in grab.messages)
+    assert gallery.stats()["total"] == 2

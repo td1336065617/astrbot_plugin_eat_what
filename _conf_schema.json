@@ -6,10 +6,10 @@
     "hint": "关闭后只发文字推荐。图片随插件分发，不需要联网。"
   },
   "cooldown_seconds": {
-    "description": "同一用户冷却（秒）",
+    "description": "同一用户在同一群里的冷却（秒）",
     "type": "int",
     "default": 3,
-    "hint": "0 = 不限制。冷却期内重复发送不回复，避免刷屏。"
+    "hint": "0 = 不限制。冷却粒度是「群 + 用户」：同群的甲冷却时乙照常能用，同一个人换到另一个群也不受影响。"
   },
   "avoid_repeat": {
     "description": "同群内避免重复",
@@ -21,7 +21,7 @@
     "description": "避免重复的记忆长度",
     "type": "int",
     "default": 5,
-    "hint": "记住同一会话最近推荐过的几道菜（1~20）。"
+    "hint": "记住同一会话最近推荐过的几道菜（1~20）。上限会按该时段的候选池收敛到「池大小 - 1」：窗口不小于池大小时避重会退化成允许重复。"
   },
   "default_meal": {
     "description": "「吃点什么」默认抽哪个时段",
@@ -37,7 +37,7 @@
     "default": true
   },
   "menu_command": {
-    "description": "启用「吃货菜单」",
+    "description": "启用「吃什么菜单」",
     "type": "bool",
     "default": true,
     "hint": "发送「吃什么菜单」查看图库统计与可用指令。"

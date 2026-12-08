@@ -564,7 +564,7 @@ def test_dishbook_builtin_menu_shape_is_frozen_contract():
 
 
 def test_dishbook_builtin_menu_matches_plan_counts(tmp_path):
-    plan = json.loads((PLUGIN_ROOT / "data" / "dish_plan.json").read_text(encoding="utf-8"))
+    plan = json.loads((PLUGIN_ROOT / "tests" / "fixtures" / "dish_plan.json").read_text(encoding="utf-8"))
     # 必须注入临时 overlay 目录：否则会写进仓库的真实 plugin_data
     book = DishBook(PLUGIN_ROOT, PLUGIN_ROOT / "data", overlay_dir=tmp_path / "overlay")
     book.load()
@@ -704,3 +704,92 @@ def test_dishbook_falls_back_to_stdlib_logger_without_astrbot():
     )
     assert result.returncode == 0, result.stderr
     assert "OK" in result.stdout
+
+
+# --------------------------------------------------- 未加载实例不得写盘（数据安全）
+def test_save_overlay_refuses_when_not_loaded(tmp_path):
+    """没 load() 的实例保存 = 用空内存态覆盖盘上用户菜单。
+
+    audit-dishbook 严重 1 的最小复现：main.py 的 load() 兜底分支拿到一个
+    未加载的 DishBook，管理页再调一次 add_user_dish，2 道用户菜被抹成 1 道。
+    """
+    overlay = tmp_path / "overlay"
+    overlay.mkdir()
+    target = overlay / "dishes_overlay.json"
+
+    # 先造一个「用户已有 2 道菜」的真实落盘
+    seeded = DishBook(PLUGIN_ROOT, PLUGIN_ROOT / "data", overlay_dir=overlay)
+    seeded.load()
+    seeded.add_user_dish(name="用户真菜甲", meals=["lunch"])
+    seeded.add_user_dish(name="用户真菜乙", meals=["dinner"])
+    before = json.loads(target.read_text(encoding="utf-8"))["items"]
+    assert len(before) == 2
+
+    # 未加载的实例：写入必须被拒绝，且盘上文件一个字节都不能变
+    raw_text = target.read_text(encoding="utf-8")
+    blind = DishBook(PLUGIN_ROOT, PLUGIN_ROOT / "data", overlay_dir=overlay)
+    assert blind.loaded is False
+    with pytest.raises(RuntimeError):
+        blind.save_overlay()
+    assert target.read_text(encoding="utf-8") == raw_text, "被拒绝的写入仍然改了盘上文件"
+    assert len(json.loads(target.read_text(encoding="utf-8"))["items"]) == 2
+
+
+def test_add_user_dish_on_unloaded_book_never_reaches_disk(tmp_path):
+    """写入路径整条链：未加载实例哪怕被 add/remove/set_hidden 调用也不会落盘。"""
+    overlay = tmp_path / "overlay"
+    overlay.mkdir()
+    target = overlay / "dishes_overlay.json"
+
+    seeded = DishBook(PLUGIN_ROOT, PLUGIN_ROOT / "data", overlay_dir=overlay)
+    seeded.load()
+    seeded.add_user_dish(name="老菜甲", meals=["lunch"])
+    on_disk = json.loads(target.read_text(encoding="utf-8"))["items"]
+
+    blind = DishBook(PLUGIN_ROOT, PLUGIN_ROOT / "data", overlay_dir=overlay)
+    with pytest.raises(RuntimeError):
+        blind.add_user_dish(name="兜底实例加的菜", meals=["lunch"])
+    assert json.loads(target.read_text(encoding="utf-8"))["items"] == on_disk, (
+        "未加载实例的写入落到了盘上"
+    )
+
+
+# --------------------------------------- 结构合法但字段全废的 overlay 必须判不可用
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"version": 1, "items": [{}]},
+        {"version": 1, "items": [{"id": "x"}]},
+        {"version": 1, "items": [{"id": ""}, {"name": ""}]},
+        {"version": 1, "items": [{"id": "y", "meals": ["不存在"]}]},
+        [{"id": "w"}],
+        [{}],
+    ],
+)
+def test_structurally_valid_but_empty_after_clean_is_not_usable(tmp_path, payload):
+    """audit-dishbook 严重 2：元素都是 dict，但一条都清洗不出菜，旧数据被永久挡掉。"""
+    target = tmp_path / "dishes_overlay.json"
+    target.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    book = DishBook(
+        PLUGIN_ROOT,
+        PLUGIN_ROOT / "data",
+        overlay_dir=tmp_path,
+    )
+    assert book._overlay_is_usable(target) is False, (
+        f"{payload} 被判成可用，旧位置用户菜将永久读不到"
+    )
+
+
+def test_overlay_with_any_usable_record_stays_usable(tmp_path):
+    """反向：只要有一条真能清洗出来，就必须判可用（不能矫枉过正挡掉好数据）。"""
+    target = tmp_path / "dishes_overlay.json"
+    target.write_text(
+        json.dumps(
+            {"version": 1, "items": [{"id": "x"}, {"id": "ok_1", "name": "好菜", "meals": ["lunch"]}]},
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    book = DishBook(PLUGIN_ROOT, PLUGIN_ROOT / "data", overlay_dir=tmp_path)
+    assert book._overlay_is_usable(target) is True

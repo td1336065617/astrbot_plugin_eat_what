@@ -14,7 +14,9 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -221,11 +223,37 @@ def test_suppress_llm_sets_call_llm_on_real_event():
     assert event.call_llm is True
 
 
-def test_stay_silent_sets_call_llm_and_stops_event():
+def test_stay_silent_suppresses_llm_but_leaves_event_running():
+    """静默 = 压掉 LLM，**不停事件**。
+
+    停事件会让同一事件上后续插件的 handler 一次都不执行（框架
+    `star_request.py` 是 `if event.is_stopped(): break`）。旧用例名
+    `..._and_stops_event` 把错误行为写成了契约（audit-deliver2 一般 1）。
+    """
     event = _event()
     stay_silent(event)
-    assert event.call_llm is True
-    assert event.is_stopped() is True
+    assert event.call_llm is True, "必须压掉 LLM"
+    assert event.is_stopped() is False, "不许停事件：那会连累同事件上其他插件"
+
+
+def test_stay_silent_does_not_block_other_plugins_handlers():
+    """端到端证据：静默之后，同事件上「后续插件的 handler」仍然会执行。
+
+    这条模拟框架的 `star_request.py` 调度循环，是本插件不能停事件的直接理由。
+    """
+    event = _event()
+    ran = []
+    handlers = [
+        lambda e: (stay_silent(e), ran.append("本插件")),
+        lambda e: ran.append("其他插件"),
+    ]
+    for handler in handlers:
+        if event.is_stopped():
+            break
+        handler(event)
+    assert ran == ["本插件", "其他插件"], (
+        f"静默后其他插件的 handler 被掐了：{ran}（event.is_stopped()={event.is_stopped()}）"
+    )
 
 
 # --------------------------------------------------------------- 官方通道
@@ -800,3 +828,41 @@ def test_truncation_keeps_repr_semantics_for_control_characters(log_capture: _Lo
     assert "\x1b" not in line, f"日志行被注入 ANSI 转义：{line!r}"
     assert "\\n" in line, line
     assert len(line) < 200, len(line)
+
+
+def test_official_empty_text_and_failed_image_does_not_claim_text_sent(caplog):
+    """官方通道「没有文本、图又发失败」时，日志不能说「文本已发送」。
+
+    audit-deliver2 一般 2 实测：``deliver(event, text="", image_path=坏图)`` 且
+    ``send`` 抛 500 时，日志写着「图片未能送达，文本已发送」，实际文本为空、
+    一个字节都没尝试发。运维靠这条日志判断用户看到了什么，谎报会让人误判。
+    """
+    import logging
+
+    event = _event(platform_name="qq_official")
+
+    async def _boom(*args, **kwargs):
+        raise RuntimeError("官方接口 500")
+
+    async def _sender(self, *a, **kw):
+        return await _boom()
+
+    event.send = _sender.__get__(event, type(event))
+
+    # 用一个真实存在、可读的图片路径，让流程走到「构造 Image 成功 → 发送失败」
+    with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as handle:
+        handle.write(b"\xff\xd8\xff\xe0fake-jpeg-payload")
+        image_path = handle.name
+    try:
+        with caplog.at_level(logging.DEBUG):
+            _run(deliver(event, text="", image_path=image_path))
+    finally:
+        os.unlink(image_path)
+
+    text = caplog.text
+    assert "文本已发送" not in text, (
+        f"文本为空却谎报「文本已发送」，用户实际零响应。日志：\n{text}"
+    )
+    assert "零响应" in text or "没有文本可兜底" in text, (
+        f"没有把「零响应」告诉运维。日志：\n{text}"
+    )

@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import asyncio
 import subprocess
 import sys
 from pathlib import Path
@@ -465,6 +466,107 @@ def test_hide_modal_text_matches_backend_semantics(app_code: str):
 
 
 
+#: 后端 `_summary()` 真正返回的键（含嵌套）。audit-webui2 指出：光断言
+#: 「app.js 里出现过 has_image 这个字符串」挡不住 `web_api.py` 把键名改成
+#: `hasimage`——页面读 `data.has_image` 恒 undefined，渲染成「全部无图」，
+#: 而子串断言照样绿。所以这里用**真 handler 的返回值**做集合比对。
+SUMMARY_KEYS = {
+    "version", "total", "visible", "by_meal", "gallery",
+}
+SUMMARY_GALLERY_KEYS = {"total", "available", "missing"}
+DISH_ITEM_KEYS = {"id", "name", "meals", "image", "hidden", "source", "has_image"}
+DISH_TOP_KEYS = {"items", "total", "page", "size"}
+
+
+async def _real_summary_and_dishes(tmp_path: Path, monkeypatch=None) -> tuple:
+    """用真 WebApi 跑一次 _summary / _dishes，拿到后端实际返回的键。
+
+    ``_dishes`` 会读框架的 ``request`` ContextVar，在测试进程里取不到，
+    所以把 ``src.web_api.request`` 换成一个只实现 ``query`` / ``json()`` 的假件。
+    """
+    from src.dishbook import DishBook
+    from src.gallery import Gallery
+    from src.web_api import WebApi
+
+    data = tmp_path / "data"
+    data.mkdir(parents=True, exist_ok=True)
+    (data / "dishes.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "items": [
+                    {
+                        "id": "hongshaorou",
+                        "name": "红烧肉",
+                        "meals": ["lunch"],
+                        "image": "",
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    (data / "gallery.json").write_text(
+        # gallery.json 的 items 是 **对象**（文件名 → 元数据），不是列表
+        json.dumps({"version": 1, "items": {}}, ensure_ascii=False), encoding="utf-8"
+    )
+
+    book = DishBook(PLUGIN_ROOT, data)
+    book.load()
+    gallery = Gallery(PLUGIN_ROOT / "assets", data)
+    gallery.load()
+
+    # 类体里 `gallery = gallery` 会因为类作用域看不到同名外层变量而 NameError，
+    # 用不同的名字绑进去（这里踩过一次，值得留注释）。
+    _book, _gallery = book, gallery
+
+    class _Plugin:
+        dishbook = _book
+        gallery = _gallery
+        version = "0.0.0"
+
+    if monkeypatch is not None:
+        from astrbot.api.web import PluginMultiDict
+
+        class _FakeRequest:
+            def __init__(self):
+                self.query = PluginMultiDict[str]([])
+
+            async def json(self, default=None):
+                return default
+
+        monkeypatch.setattr("src.web_api.request", _FakeRequest())
+
+    api = WebApi(_Plugin())
+
+    def _body(response):
+        return json.loads(bytes(response.body).decode("utf-8"))["data"]
+
+    summary = _body(await api._summary())
+    dishes = _body(await api._dishes())
+    return summary, dishes
+
+
+def test_backend_summary_and_dishes_key_sets_are_stable(tmp_path: Path, monkeypatch):
+    """后端返回的键集合必须与页面契约一致（键名漂移 = 页面显示 0/空）。"""
+    summary, dishes = asyncio.run(_real_summary_and_dishes(tmp_path, monkeypatch))
+
+    assert set(summary) == SUMMARY_KEYS, (
+        f"_summary 返回的键变了：多了 {set(summary) - SUMMARY_KEYS}，"
+        f"少了 {SUMMARY_KEYS - set(summary)}"
+    )
+    assert set(summary["gallery"]) == SUMMARY_GALLERY_KEYS, (
+        f"summary.gallery 键变了：{sorted(summary['gallery'])}"
+    )
+    assert set(dishes) == DISH_TOP_KEYS, f"_dishes 顶层键变了：{sorted(dishes)}"
+    assert dishes["items"], "夹具菜品没返回，下面的 item 键校验没有意义"
+    assert set(dishes["items"][0]) == DISH_ITEM_KEYS, (
+        f"dishes.items[] 键变了：多了 {set(dishes['items'][0]) - DISH_ITEM_KEYS}，"
+        f"少了 {DISH_ITEM_KEYS - set(dishes['items'][0])}"
+    )
+
+
 def test_page_reads_summary_contract_fields(app_js: str):
     """概览必须读契约里的嵌套层级：by_meal.<meal> 与 gallery.available。"""
     assert "by_meal" in app_js, "app.js 没读 summary.by_meal"
@@ -474,6 +576,32 @@ def test_page_reads_summary_contract_fields(app_js: str):
     # dispatches 列表字段
     for key in ("has_image", "hidden", "source", "meals", "total", "items"):
         assert key in app_js, f"app.js 没读 dishes 返回的字段 {key}"
+
+
+def test_app_js_reads_exactly_the_keys_the_backend_returns(app_js: str, tmp_path: Path, monkeypatch):
+    """页面读的每个 `data.xxx` / `dish.xxx` 都必须是后端真给的键（双向比对）。
+
+    这一条是 audit-webui2 那三个存活变异的解药：
+    后端改 `has_image`→`hasimage`、`total`→`total_count` 都必须红。
+    """
+    summary, dishes = asyncio.run(_real_summary_and_dishes(tmp_path, monkeypatch))
+
+    # 页面里「从 summary 取」的键（data.xxx）
+    summary_reads = set(re.findall(r"\bdata\.([a-z_]+)", app_js))
+    # 页面里「从 dishes.items[] 取」的键（dish.xxx）
+    dish_reads = set(re.findall(r"\bdish\.([a-z_]+)", app_js))
+
+    unknown_summary = summary_reads - set(summary)
+    assert not unknown_summary, (
+        f"app.js 读 summary.{sorted(unknown_summary)}，但后端不返回这些键"
+        f"（后端实际返回：{sorted(summary)}）——页面会永远显示空/0"
+    )
+
+    unknown_dish = dish_reads - set(dishes["items"][0])
+    assert not unknown_dish, (
+        f"app.js 读 dishes.items[].{sorted(unknown_dish)}，但后端不返回这些键"
+        f"（后端实际返回：{sorted(dishes['items'][0])}）"
+    )
 
 
 def test_style_follows_host_theme(style_css: str):
@@ -602,3 +730,167 @@ def test_render_stub_shows_failure_state(node_binary: str):
     assert payload["bootBarHidden"] is True, "失败后加载条没有收起"
     assert payload["bootErrorHidden"] is False, "失败时没有显示失败态"
     assert "插件未加载或后端异常" in payload["bootErrorText"], payload["bootErrorText"]
+
+
+# ------------------------------------------------- 版本号：页面不得自带真值源
+
+
+def test_nav_version_is_not_hardcoded_in_html(html_text: str):
+    """页面左下的版本标记必须留空，由 summary 接口填。
+
+    真实事故：``index.html`` 写死 ``v0.1.0``，连着两个版本没人改，
+    用户看到的版本号和 metadata.yaml 差了一个版本。
+    """
+    tag = re.search(r'<div[^>]*class="nav-foot"[^>]*>', html_text)
+    assert tag is not None, "index.html 里没有 .nav-foot 版本标记"
+    assert 'id="navVersion"' in tag.group(0), "版本标记没有 id=navVersion，app.js 填不进去"
+    # 标签与闭合标签之间必须是空的（有字面量就是又写死了一份）
+    body = re.search(r'<div[^>]*class="nav-foot"[^>]*>(.*?)</div>', html_text, re.S)
+    assert body is not None
+    assert body.group(1).strip() == "", (
+        f"版本标记里写死了内容 {body.group(1).strip()!r}，应该是空标签由后端填"
+    )
+
+
+def test_nav_version_comes_from_backend_summary(app_code: str, html_text: str):
+    """app.js 必须从 summary 的 version 字段取版本，且只认这个来源。"""
+    assert 'byId("navVersion")' in app_code, "app.js 没有绑定 #navVersion"
+    body = _function_body(app_code, "renderSummary")
+    assert body is not None, "找不到 renderSummary()"
+    assert "navVersion" in body, "renderSummary() 没有写版本标记"
+    assert re.search(r"data\.version", body), "renderSummary() 没有读 summary.version"
+    # 页面里不得再出现 vX.Y.Z 这种字面量
+    assert not re.search(r"v\d+\.\d+\.\d+", app_code), "app.js 里写死了版本号"
+    assert not re.search(r"v\d+\.\d+\.\d+", html_text), "index.html 里写死了版本号"
+
+
+def test_nav_version_matches_metadata_version_through_summary():
+    """版本唯一真值源是 main.__version__，summary 必须原样转出来。
+
+    这条把「后端常量 → 接口字段」这一段锁住：改版本号只需改 main.py 一处，
+    接口和页面自动跟上。
+    """
+    import asyncio
+    import json
+    import tempfile
+
+    sys.path.insert(0, str(PLUGIN_ROOT))
+    import main as plugin_main
+    from src.dishbook import DishBook
+    from src.gallery import Gallery
+    from src.web_api import WebApi
+
+    meta = re.search(
+        r"^version:\s*(\S+)\s*$",
+        (PLUGIN_ROOT / "metadata.yaml").read_text(encoding="utf-8"),
+        re.M,
+    )
+    assert meta is not None, "metadata.yaml 里没有 version"
+    assert plugin_main.__version__ == meta.group(1), (
+        f"main.__version__={plugin_main.__version__!r} 与 metadata.version={meta.group(1)!r} 不一致"
+    )
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        overlay = tmp_path / "plugin_data"
+        overlay.mkdir()
+        real_book = DishBook(PLUGIN_ROOT, PLUGIN_ROOT / "data", overlay_dir=overlay)
+        real_book.load()
+        real_gallery = Gallery(PLUGIN_ROOT / "assets", PLUGIN_ROOT / "data")
+        real_gallery.load()
+
+        class _Ctx:
+            def register_web_api(self, *args, **kwargs):
+                pass
+
+        class _P:
+            context = _Ctx()
+            dishbook = real_book
+            gallery = real_gallery
+            _config_obj: dict = {}
+            config = _config_obj
+            router = None
+            version = plugin_main.__version__
+
+        response = asyncio.run(WebApi(_P())._summary())
+        body = json.loads(bytes(response.body).decode("utf-8"))
+
+    assert body["status"] == "success", body
+    assert body["data"]["version"] == plugin_main.__version__, body["data"].get("version")
+
+
+def test_nav_version_absent_when_backend_has_no_version(app_code: str):
+    """后端没给 version（老版本/替身）时，页面不许显示半截的「v」。"""
+    body = _function_body(app_code, "renderSummary")
+    assert body is not None
+    assert re.search(r'version\s*\?', body) or re.search(r"if\s*\(\s*version\s*\)", body), (
+        "renderSummary() 没有对空 version 做判断，会渲染出一个孤零零的「v」"
+    )
+
+def test_render_stub_shows_version_from_backend(render_ok: dict):
+    """运行时断言：页面左下角的版本标记 = summary.version 渲染出来的。
+
+    这条比静态断言强一层——它证明 app.js 真的把后端字段写进了 DOM，
+    而不是「代码里有个 navVersion 字符串」。
+    """
+    assert render_ok["navVersion"] == "v" + render_ok["summaryVersion"], (
+        f"版本标记渲染成 {render_ok['navVersion']!r}，期望 v{render_ok['summaryVersion']}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# 事件绑定证据（audit-webui2 一般：门禁对「绑定失效」零检测力）
+#
+# 事故形状：`bind()` 里某个控件没绑上监听器 → 按钮点了没反应 → 首屏照常渲染，
+# 于是所有「首屏看起来对不对」的断言全绿。实测把 bind() 里 18 处
+# addEventListener 全部跳过，改之前仍是 39 passed。
+# ---------------------------------------------------------------------------
+
+
+def test_render_stub_binds_every_interactive_control(render_ok: dict):
+    """每个交互控件都必须真绑上监听器（绑 0 条 = 那个按钮点了没反应）。"""
+    bindings = render_ok.get("bindings")
+    assert bindings is not None, "桩没有输出 bindings，无法验证事件绑定"
+
+    missing = [
+        b for b in bindings if b["listeners"] < 1
+    ]
+    assert not missing, (
+        "这些控件没有绑上监听器（点了不会有任何反应）："
+        f"{[(b['id'], b['event'], b['listeners']) for b in missing]}"
+    )
+
+
+def test_render_stub_bind_probes_are_not_empty(render_ok: dict):
+    """探针清单本身不能是空的——空清单会让上一条恒真。"""
+    bindings = render_ok.get("bindings") or []
+    assert len(bindings) >= 10, f"绑定探针只有 {len(bindings)} 个，覆盖太窄"
+
+
+def test_render_stub_click_actually_triggers_backend_request(render_ok: dict):
+    """真派发一次点击，必须真的发起后端请求。
+
+    这是「绑定存在」之外更强的证据：光有监听器、处理器体是空的，点了也没用。
+    """
+    interactions = render_ok.get("interactions") or []
+    assert interactions, "桩没有输出 interactions"
+
+    bad = [
+        it for it in interactions if it["callsAfter"] <= it["callsBefore"]
+    ]
+    assert not bad, (
+        "这些控件派发后没有发起任何后端请求（处理器体没起作用）："
+        f"{[(it['id'], it['dispatched'], it['callsBefore'], it['callsAfter']) for it in bad]}"
+    )
+
+
+def test_render_stub_change_event_on_filter_is_bound(render_ok: dict):
+    """下拉筛选绑的是 change 而不是 click——绑错事件类型，用户选了就不过滤。"""
+    bindings = {b["id"]: b for b in (render_ok.get("bindings") or [])}
+    assert "filterMeal" in bindings, "绑定探针里没有 filterMeal"
+    assert bindings["filterMeal"]["event"] == "change", (
+        f"filterMeal 探的是 {bindings['filterMeal']['event']} 事件"
+    )
+    assert bindings["filterMeal"]["listeners"] >= 1, (
+        "filterMeal 没绑 change：用户换筛选条件时列表不会刷新"
+    )

@@ -173,6 +173,23 @@ class Element {
       handler.call(this, { target: this, preventDefault() {} });
     }
   }
+  change() {
+    for (const handler of (this.listeners.change || []).slice()) {
+      handler.call(this, { target: this, preventDefault() {} });
+    }
+  }
+  /** 派发任意事件类型（click / change / input …），用于验证事件绑定真的生效。 */
+  dispatch(type) {
+    const list = (this.listeners[type] || []).slice();
+    for (const handler of list) {
+      handler.call(this, { target: this, preventDefault() {} });
+    }
+    return list.length;
+  }
+  /** 该元素上绑了几条某类监听器（0 表示绑定根本没跑）。 */
+  listenerCount(type) {
+    return (this.listeners[type] || []).length;
+  }
   querySelectorAll() {
     return [];
   }
@@ -284,6 +301,8 @@ for (let i = 0; i < 12; i += 1) {
 }
 
 const SUMMARY = {
+  // 版本号由后端 summary 提供；页面左下角的标记必须原样显示它。
+  version: "9.9.9",
   total: 96,
   visible: 93,
   by_meal: { breakfast: 20, lunch: 31, dinner: 33, latenight: 12 },
@@ -428,6 +447,26 @@ function collect(node, out) {
   return out;
 }
 
+//: 必须绑上监听器的交互控件（id, 事件类型）。少绑一个 = 那个按钮点了没反应。
+const BINDING_PROBES = [
+  { id: "btnReload", event: "click" },
+  { id: "btnRoll", event: "click" },
+  { id: "filterMeal", event: "change" },
+  { id: "btnDishPrev", event: "click" },
+  { id: "btnDishNext", event: "click" },
+  { id: "btnAddDish", event: "click" },
+  { id: "btnSaveSettings", event: "click" },
+  { id: "btnReloadSettings", event: "click" },
+  { id: "btnBootRetry", event: "click" },
+  { id: "navToggle", event: "click" },
+];
+
+//: 真派发一次，验证「点了以后确实发起了后端请求」。
+const INTERACTION_PROBES = [
+  { id: "btnRoll", event: "click" },      // 必须产生 GET roll
+  { id: "btnReload", event: "click" },    // 必须产生 GET summary
+];
+
 function finish() {
   const dishBody = byId.get("dishBody");
   const rows = dishBody ? dishBody.children.slice() : [];
@@ -464,12 +503,41 @@ function finish() {
     bootBarHidden: (byId.get("bootBar") || {}).hidden,
     bootErrorHidden: (byId.get("bootError") || {}).hidden,
     bootErrorText: (byId.get("bootErrorText") || {}).textContent,
+    // 页面左下角的版本标记：必须是 summary.version 渲染出来的，不是 HTML 里写死的
+    navVersion: (byId.get("navVersion") || {}).textContent,
+    summaryVersion: SUMMARY.version,
     rowCount: rows.length,
     rows: rowDump,
     stats: stats,
     dataUrl: DATA_URL,
     escapingName: ESCAPING_NAME,
-    dishBodyTextHasLiteralTags: (dishBody ? dishBody.textContent : "").indexOf("<b>") >= 0
+    dishBodyTextHasLiteralTags: (dishBody ? dishBody.textContent : "").indexOf("<b>") >= 0,
+    // ---- 事件绑定证据 ----
+    // 上一版桩只收集 addEventListener 却从不派发，于是「bind() 整个被跳过」
+    // 仍然 thrown=null / rows=12 全绿（audit-webui2 实测 18 处绑定全跳过 → 39 passed）。
+    // 这里记录每个交互控件实际绑了几条监听器，并真的派发一次，看有没有反应。
+    bindings: BINDING_PROBES.map((probe) => {
+      const el = byId.get(probe.id);
+      return {
+        id: probe.id,
+        event: probe.event,
+        listeners: el ? el.listenerCount(probe.event) : -1,
+      };
+    }),
+    interactions: INTERACTION_PROBES.map((probe) => {
+      const el = byId.get(probe.id);
+      if (!el) {
+        return { id: probe.id, dispatched: 0, callsBefore: 0, callsAfter: 0 };
+      }
+      const before = calls.length;
+      const dispatched = el.dispatch(probe.event);
+      return {
+        id: probe.id,
+        dispatched: dispatched,
+        callsBefore: before,
+        callsAfter: calls.length,
+      };
+    }),
   };
   process.stdout.write(JSON.stringify(result));
 }

@@ -8,11 +8,14 @@
 # 审计实测过「黑名单打包漏出 data/cmd_config.json」，这条自检就是第二种网。
 set -euo pipefail
 
-if [ $# -ne 1 ]; then
-  echo "用法: verify_package.sh <package.tgz>" >&2
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+  echo "用法: verify_package.sh <package.tgz> [期望的顶层目录名]" >&2
   exit 2
 fi
 ARCHIVE="$1"
+#: 期望的归档顶层目录名。由调用方（release.sh）从 metadata.yaml 的 name: 传进来；
+#: 单独调用时留空，则只断言「恰好一个以 astrbot_plugin_ 开头的顶层目录」。
+EXPECTED_PLUGIN_NAME="${2:-}"
 [ -f "$ARCHIVE" ] || { echo "✗ 归档不存在：$ARCHIVE" >&2; exit 2; }
 
 VERIFY_DIR="$(mktemp -d)"
@@ -60,7 +63,44 @@ MUST_HAVE=(
 #: 疑似凭据：键名 + 短分隔 + 长值。只报文件名，绝不打印值。
 SCAN_PATTERN='(password|passwd|api[_-]?key|secret|access[_-]?token|auth[_-]?token|bearer|private[_-]?key)[^A-Za-z0-9]{0,8}[:=][^A-Za-z0-9]{0,4}[A-Za-z0-9/+_.=-]{16,}'
 
-entries="$(cd "$VERIFY_DIR" && find . -mindepth 1 | sed 's|^\./||' | sort)"
+# ── 顶层目录断言：归档里必须恰好有一个以插件名命名的顶层目录 ───────────────
+# 解包到 data/plugins/ 后，插件目录必须还叫插件名。此前打出来的包根直接铺
+# main.py / src / pages，`tar xzf -C data/plugins/` 之后 main.py 散落在
+# data/plugins/ 下，插件加载不到（audit-gate 建议 15）。
+top_levels="$(cd "$VERIFY_DIR" && find . -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)"
+top_files="$(cd "$VERIFY_DIR" && find . -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort)"
+plugin_dirs="$(printf '%s\n' "$top_levels" | grep -c . || true)"
+
+if [ -n "$top_files" ]; then
+  echo "✗ 归档根目录直接摊了文件（解包后会散落在 data/plugins/ 下）：" >&2
+  printf '%s\n' "$top_files" | sed 's/^/    /' >&2
+  exit 1
+fi
+if [ "$plugin_dirs" -ne 1 ]; then
+  echo "✗ 归档顶层目录必须恰好一个（实际 $plugin_dirs 个）：" >&2
+  printf '%s\n' "$top_levels" | sed 's/^/    /' >&2
+  exit 1
+fi
+PLUGIN_DIR_NAME="$(printf '%s\n' "$top_levels" | head -1)"
+if [ -n "$EXPECTED_PLUGIN_NAME" ]; then
+  if [ "$PLUGIN_DIR_NAME" != "$EXPECTED_PLUGIN_NAME" ]; then
+    echo "✗ 归档顶层目录是 '$PLUGIN_DIR_NAME'，但 metadata.yaml 里的插件名是 '$EXPECTED_PLUGIN_NAME'" >&2
+    exit 1
+  fi
+  echo "   ✓ 顶层目录：$PLUGIN_DIR_NAME（与 metadata.yaml 的 name 一致）"
+else
+  case "$PLUGIN_DIR_NAME" in
+    astrbot_plugin_*) echo "   ✓ 顶层目录：$PLUGIN_DIR_NAME" ;;
+    *)
+      echo "✗ 归档顶层目录不是插件名（实际 '$PLUGIN_DIR_NAME'，应以 astrbot_plugin_ 开头）" >&2
+      exit 1
+      ;;
+  esac
+fi
+
+# 后续所有断言都相对「插件目录」而不是「解包根」
+PKG_ENTRIES_ROOT="$VERIFY_DIR/$PLUGIN_DIR_NAME"
+entries="$(cd "$PKG_ENTRIES_ROOT" && find . -mindepth 1 | sed 's|^\./||' | sort)"
 file_count="$(printf '%s\n' "$entries" | grep -c . || true)"
 echo "   解包条目数：$file_count"
 
@@ -90,11 +130,11 @@ done
 # 为什么是 .py：插件加载靠 import，Python 只要求读权限；other 不可读的 .py 在「安装
 # 用户 ≠ 运行用户」时（容器挂载卷、sudo 安装、产物换账号解开）会直接 ImportError。
 # 只看 .py 不看全部文件：其他文件的 other 不可读不影响能否装得上，不该让门禁变吵。
-py_count="$(cd "$VERIFY_DIR" && find . -type f -name '*.py' | wc -l | tr -d ' ')"
+py_count="$(cd "$PKG_ENTRIES_ROOT" && find . -type f -name '*.py' | wc -l | tr -d ' ')"
 # 断言用「other 是否可读」而不是枚举 600/700：0400、0500、0640 这类同样装不上，
 # 枚举法永远漏（第三轮复审抓的就是 0400 漏放）。下面的文案必须与此口径一致，
 # 否则「均非 0600/0700」会让读者以为 0400 能过——文案与断言不符本身就是误导。
-perm_hits="$(cd "$VERIFY_DIR" && find . -type f -name '*.py' \
+perm_hits="$(cd "$PKG_ENTRIES_ROOT" && find . -type f -name '*.py' \
   ! -perm -o=r -printf '%M %p\n' 2>/dev/null | sort || true)"
 if [ -n "$perm_hits" ]; then
   while IFS= read -r line; do
@@ -105,7 +145,7 @@ else
   echo "   ✓ 权限断言：$py_count 个 .py 全部 other 可读"
 fi
 
-secret_hits="$(cd "$VERIFY_DIR" && grep -rIlE "$SCAN_PATTERN" . 2>/dev/null | sed 's|^\./||' | sort || true)"
+secret_hits="$(cd "$PKG_ENTRIES_ROOT" && grep -rIlE "$SCAN_PATTERN" . 2>/dev/null | sed 's|^\./||' | sort || true)"
 if [ -n "$secret_hits" ]; then
   while IFS= read -r f; do
     [ -n "$f" ] || continue

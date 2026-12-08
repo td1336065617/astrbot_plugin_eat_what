@@ -222,6 +222,50 @@ def pick(
     return chooser.choice(candidates)
 
 
+def _effective_window(dishbook: Any, meal: Optional[str], window: int) -> int:
+    """把回收窗口收敛到「候选池大小 - 1」，至少为 1。
+
+    读不到池大小时原样返回 ``window``（不做猜测，失败留给上层兜）。
+    """
+    try:
+        pool = len(dishbook.dishes_for(meal))
+    except Exception as exc:  # noqa: BLE001 - 读不到就按用户配置来
+        logger.warning(
+            "读取时段 %r 的候选数失败，按原配置的窗口 %r 处理：%s", meal, window, exc
+        )
+        return max(1, int(window))
+    if pool <= 0:
+        return max(1, int(window))
+    allowed_max = max(1, pool - 1)
+    if int(window) > allowed_max:
+        # 这条告警每次抽菜都会命中，必须去重，否则日志被刷满（实测 60 次抽菜
+        # 打出 60 条同样的 WARNING）。同一个 (meal, window, 收敛值) 只报一次。
+        _warn_window_once(meal, int(window), allowed_max, pool)
+        return allowed_max
+    return max(1, int(window))
+
+
+_WARNED_WINDOWS: set = set()
+
+
+def _warn_window_once(
+    meal: Optional[str], configured: int, effective: int, pool: int
+) -> None:
+    """同一组参数只告警一次。"""
+    key = (meal, configured, effective)
+    if key in _WARNED_WINDOWS:
+        return
+    _WARNED_WINDOWS.add(key)
+    logger.warning(
+        "recent_window=%s 超过时段 %r 的候选池（%d 道），已收敛为 %d："
+        "窗口不小于池大小时避重会退化成允许重复（同一组合只提示一次）",
+        configured,
+        meal,
+        pool,
+        effective,
+    )
+
+
 def pick_and_remember(
     dishbook: Any,
     meal: Optional[str],
@@ -230,7 +274,15 @@ def pick_and_remember(
     window: int,
     rng: Optional[random.Random] = None,
 ) -> Optional[Dict[str, Any]]:
-    """抽一次并记入最近记录（抽不到时什么都不记）。"""
+    """抽一次并记入最近记录（抽不到时什么都不记）。
+
+    ``window`` 会先按候选池大小收敛到 ``len(candidates) - 1``：窗口 >= 池大小时，
+    「最近记录」会把整个池子都覆盖掉，避重逻辑退化成「允许重复」，用户看到的是
+    「避重开关像是没生效」（audit-picker 严重 2：``RECENT_WINDOW_MAX = 20``，
+    而 latenight 池只有 14 道）。收敛到池大小减一，才能保证「连抽 N 次不重复」
+    这件事一直成立到最后。
+    """
+    window = _effective_window(dishbook, meal, window)
     chosen = pick(dishbook, meal, session_key, recent, rng=rng)
     if chosen is None:
         return None

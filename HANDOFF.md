@@ -21,7 +21,7 @@
 
 ## 二、当前状态（一句话）
 
-功能完整、482 个用例全绿、已推 GitHub、生产机已跑起来。**但生产机装的是中间态版本，且 v0.1.1 的 tag 指向了一个不含 README 修复的旧提交。** 下一位先做第三节的「必须收尾的 4 件事」。
+功能完整、用例全绿（条数以 `python tools/check_test_count.py .` 的输出为准，基线落 `tests/.test-count-baseline.json`）、已推 GitHub、生产机已跑起来。**但生产机装的是中间态版本，且 v0.1.1 的 tag 指向了一个不含 README 修复的旧提交。** 下一位先做第三节的「必须收尾的 4 件事」。
 
 ---
 
@@ -67,7 +67,15 @@ gh release create v0.1.2 --title "吃点什么 v0.1.2" --notes-file CHANGELOG.md
 
 ### 功能
 
-- 指令 9 条：`吃点什么` / `早餐·午餐·晚餐·夜宵吃点什么` / `食物图` / `食物图片` / `吃什么菜单` / `帮助`，前导 `/` 或 `／` 可带可不带。
+- 指令 9 条，**以代码为准**（手抄过一次，多写了不存在的「帮助」、漏了「来个食物图」）：
+
+  ```bash
+  python -c "from src.commands import ALL_COMMANDS; print(' / '.join(ALL_COMMANDS))"
+  # 吃点什么 / 早餐吃点什么 / 午餐吃点什么 / 晚餐吃点什么 / 夜宵吃点什么 /
+  # 吃什么菜单 / 食物图 / 来个食物图 / 食物图片
+  ```
+
+  前导 `/` 或 `／` 可带可不带。**没有「帮助」指令**（`parse_command('帮助')` 返回 `None`）。
 - 时段（Asia/Shanghai）：05–10 早餐、10–15 午餐、15–21 晚餐、21–05 夜宵。
 - 菜品 96 道，其中 88 道有图，8 道无图（`chuanchuanxiang` / `ganguoniuwa` / `jiaozi` / `jidanguanbing` / `shouzhuabing` / `suanlatudousi` / `zhachuan` / `zhuduji`）。
 - 图片 88 张全部本地分发（11,622,762 B，最大 `dapanji.jpg` 201,413 B，最小 `luwei.jpg` 22,002 B），离线可用。
@@ -105,13 +113,13 @@ gh release create v0.1.2 --title "吃点什么 v0.1.2" --notes-file CHANGELOG.md
 
 | 门禁 | 状态 |
 |---|---|
-| `pytest tests -q` | 482 passed |
+| `pytest tests -q` | 全绿；条数与基线见 `tools/check_test_count.py .` |
 | `tools/check_no_cross_plugin_imports.py .` | exit 0 |
 | `tools/plugin_argscan.py --plugin .` | exit 0，146 函数，0 告警 |
 | `node --check pages/manage/app.js` | exit 0 |
 | `tools/check_version.py .` | exit 0（三处版本一致 + 审计行结论可发布） |
 
-打包：产物 11.68 MB，108 文件，8 个 `.py` 全部 644（曾是 0600，安装用户≠运行用户时 ImportError），不含 `cmd_config.json` / `dishes_overlay.json` / `t2i_templates` / `temp` / `__pycache__`。
+打包：产物 11.68 MB，**109 个文件条目**（`tar tzf pkg.tgz | grep -cvE '/$'`；含 7 个目录条目时 `wc -l` 是 116），8 个 `.py` 全部 644（曾是 0600，安装用户≠运行用户时 ImportError），不含 `cmd_config.json` / `dishes_overlay.json` / `t2i_templates` / `temp` / `__pycache__`。
 
 ### 版本下限（重要）
 
@@ -145,8 +153,10 @@ from src.dishbook import DishBook
 from src.gallery import Gallery
 from pathlib import Path
 b = DishBook(Path('.'), Path('data')); b.load()
-g = Gallery(Path('.'), Path('data')); g.load()
-print('菜品', len(b.all_dishes()), '图库', g.available_count())
+# Gallery 第一个参数是 **assets 目录**（不是插件根）。传错会把 88 张图全判成
+# 「文件不存在」，图库可用 0 条——这正是这段示例原先跑出来的结果。
+g = Gallery(Path('assets'), Path('data')); g.load()
+print('菜品', len(b.all_dishes()), '图库可用', len(g.available_files()))
 PY
 ```
 
@@ -178,18 +188,20 @@ sed -i 's/>=4.26.0/>=4.13.0/' metadata.yaml
 ## 六、生产机操作手册
 
 ```bash
-# 打部署包（白名单，只有这些该进包）
+# 打部署包：**只许走 release.sh**，不要手写 cp 清单。
 cd /home/fsptd/文档/ChatGPT/astrbot_plugin_eat_what
-rm -rf /tmp/deploy_pkg && mkdir -p /tmp/deploy_pkg/astrbot_plugin_eat_what
-cp -a main.py metadata.yaml _conf_schema.json menu.md intro.md README.md \
-      CHANGELOG.md LICENSE requirements.txt src pages assets data \
-      /tmp/deploy_pkg/astrbot_plugin_eat_what/
-rm -f /tmp/deploy_pkg/astrbot_plugin_eat_what/data/dish_plan.json
-find /tmp/deploy_pkg -name '__pycache__' -type d -exec rm -rf {} +
-find /tmp/deploy_pkg -type f -exec chmod 644 {} \;
-find /tmp/deploy_pkg -type d -exec chmod 755 {} \;
-cd /tmp/deploy_pkg && tar czf /tmp/eatwhat-deploy.tgz astrbot_plugin_eat_what
+PYTHON=/home/fsptd/文档/ChatGPT/.venv/bin/python \
+  OUT=/tmp/astrbot_plugin_eat_what-$(grep '^version:' metadata.yaml | awk '{print $2}').tgz \
+  bash tools/release.sh
 ```
+
+> 这一节以前是一段手写 `cp -a ... data ...`。它**会把 `data/cmd_config.json`
+> （含 dashboard 密码哈希与 api_key）、`data/t2i_templates/`、`data/temp/`
+> 一起打进部署包**——实测照抄那段命令，产物里 `cmd_config.json` 命中 1 个、
+> t2i 4 个、temp 2 个，`tools/verify_package.sh` 判红。`release.sh` 用的是
+> `REQUIRED_PATHS` 白名单（只取 `data/dishes.json` 与 `data/gallery.json` 两个
+> 精确路径），并在 5.5/6 段解包复检禁止项。手写清单与白名单一旦不同源就会漂，
+> 所以只留一个入口。
 
 用 `ssh_upload` 上传（**bash 里的 `ssh txyun` 解析不了**，别名只在 `ssh_*` 工具里可见）：
 

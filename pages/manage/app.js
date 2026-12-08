@@ -1,7 +1,7 @@
 /* 吃点什么 · WebUI 管理页
  *
  * 契约（不可改，后端见 src/web_routes.py）：
- *   GET  summary          -> {total, visible, by_meal:{breakfast,lunch,dinner,latenight}, gallery:{total,available,missing:[]}}
+ *   GET  summary          -> {version, total, visible, by_meal:{breakfast,lunch,dinner,latenight}, gallery:{total,available,missing:[]}}
  *   GET  dishes?meal=&page=&size= -> {items:[{id,name,meals,image,hidden,source,has_image}],total,page,size}
  *   GET  settings         -> 配置字典
  *   POST settings         -> 生效后的配置
@@ -82,6 +82,7 @@
   var viewTitle = null;
   var ovStats = null;
   var ovGallery = null;
+  var navVersion = null;
   var rollMeal = null;
   var btnRoll = null;
   var rollResult = null;
@@ -335,6 +336,12 @@
       } else {
         ovGallery.textContent = "图库图片齐全，所有菜品都有实拍图。";
       }
+    }
+
+    // 版本号来自后端 summary.version；取不到就保持空（不显示「v」这样的半截标记）。
+    if (navVersion) {
+      var version = typeof data.version === "string" ? data.version.trim() : "";
+      navVersion.textContent = version ? "v" + version : "";
     }
   }
 
@@ -984,6 +991,7 @@
     viewTitle = byId("viewTitle");
     ovStats = byId("ovStats");
     ovGallery = byId("ovGallery");
+    navVersion = byId("navVersion");
     rollMeal = byId("rollMeal");
     btnRoll = byId("btnRoll");
     rollResult = byId("rollResult");

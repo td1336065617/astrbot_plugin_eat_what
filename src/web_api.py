@@ -179,6 +179,9 @@ class WebApi:
 
         return ok(
             {
+                # 版本号的唯一出口：页面左下的版本标记读这个字段，不再写死。
+                # 取不到就给空串，页面自己隐藏——绝不在这里再抄一份版本字面量。
+                "version": str(getattr(self.plugin, "version", "") or ""),
                 "total": int(total),
                 "visible": int(visible),
                 "by_meal": {meal: int(by_meal.get(meal, 0) or 0) for meal in MEALS},

@@ -46,7 +46,8 @@ def make_repo(
 
     if meta is not None:
         (root / "metadata.yaml").write_text(
-            f"name: demo\nversion: {meta}\n", encoding="utf-8"
+            # 插件名必须是 astrbot_plugin_ 前缀：AstrBot 靠这个前缀发现插件目录
+            f"name: {PLUGIN_DIR}\nversion: {meta}\n", encoding="utf-8"
         )
 
     if main_py is None:
@@ -78,7 +79,7 @@ def make_repo(
 def copy_tools(repo: Path) -> None:
     """release.sh 用 BASH_SOURCE 定位仓库根，所以必须把工具脚本复制进临时仓库再调用。"""
     (repo / "tools").mkdir(exist_ok=True)
-    for name in ("release.sh", "verify_package.sh"):
+    for name in ("release.sh", "verify_package.sh", "check_test_count.py"):
         shutil.copy2(TOOLS / name, repo / "tools" / name)
 
 
@@ -227,7 +228,9 @@ def test_audit_only_checks_latest_section(tmp_path: Path):
     changelog = root / "CHANGELOG.md"
     changelog.write_text(
         "# 更新日志\n\n"
-        "## [0.1.1] - 2026-12-09\n\n新版本。\n\n> 审计：release-gate · 可发布\n\n"
+        # 日期必须是「不晚于今天」的真实日期：门禁会拦未来日期（规范 §6.3）。
+        # 这里用固定过去日期，避免用例随系统时钟过期。
+        "## [0.1.1] - 2026-01-02\n\n新版本。\n\n> 审计：release-gate · 可发布\n\n"
         "## [0.1.0] - 2026-12-08\n\n旧版本。\n\n> 审计：old · 需先修\n",
         encoding="utf-8",
     )
@@ -248,21 +251,35 @@ GOOD_MANIFEST = (
 )
 
 
-def build_package(tmp_path: Path, files: dict[str, str], name: str = "pkg.tgz") -> Path:
-    """按 {相对路径: 内容} 打一个 tgz，返回路径。"""
+#: 归档内必须套一层以插件名命名的目录（AstrBot 是 `tar xzf -C data/plugins/`
+#: 整体解包，包根直接摊 main.py 会让插件加载不到）。测试造包也要照这个形状来。
+PLUGIN_DIR = "astrbot_plugin_demo"
+
+
+def build_package(
+    tmp_path: Path, files: dict[str, str], name: str = "pkg.tgz", plugin_dir: str | None = PLUGIN_DIR
+) -> Path:
+    """按 {相对路径: 内容} 打一个 tgz，返回路径。
+
+    ``plugin_dir=None`` 可造出「包根直接摊文件」的坏形状，用来证明门禁会拦住它。
+    """
     stage = tmp_path / "stage"
     if stage.exists():
         shutil.rmtree(stage)
+    inner = stage if plugin_dir is None else stage / plugin_dir
     for rel, content in files.items():
-        target = stage / rel
+        target = inner / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
     archive = tmp_path / name
     if archive.exists():
         archive.unlink()
     with tarfile.open(archive, "w:gz") as tar:
-        for child in sorted(stage.iterdir()):
-            tar.add(child, arcname=child.name)
+        if plugin_dir is None:
+            for child in sorted(stage.iterdir()):
+                tar.add(child, arcname=child.name)
+        else:
+            tar.add(inner, arcname=plugin_dir)
     return archive
 
 
@@ -429,8 +446,9 @@ def build_package_with_modes(
     stage = tmp_path / "stage_perm"
     if stage.exists():
         shutil.rmtree(stage)
+    inner = stage / PLUGIN_DIR
     for rel, (content, mode) in files.items():
-        target = stage / rel
+        target = inner / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
         target.chmod(mode)
@@ -438,8 +456,7 @@ def build_package_with_modes(
     if archive.exists():
         archive.unlink()
     with tarfile.open(archive, "w:gz") as tar:
-        for child in sorted(stage.iterdir()):
-            tar.add(child, arcname=child.name)
+        tar.add(inner, arcname=PLUGIN_DIR)
     return archive
 
 
@@ -518,6 +535,10 @@ def _full_run_env(tmp_path: Path, out: Path, **extra: str) -> dict:
         "PYTHON": sys.executable,
         "SKIP_TESTS": "1",
         "SKIP_PUSH_CHECK": "1",
+        # 本 helper 故意同时跳过 1/6 与 4/6，为的是走到下游门禁去测「红在哪」。
+        # release.sh 会拒绝「两个 SKIP 同时出现」的组合（防人手绕过全部门禁），
+        # 所以这里显式声明意图。
+        "ALLOW_ALL_SKIPS": "1",
     }
     env.update(extra)
     return env
@@ -639,7 +660,11 @@ def test_release_preflight_passes_but_gate_still_exits_1(tmp_path: Path):
     repo = make_repo(tmp_path / "repo")
     copy_tools(repo)
     # 2/6 与 3/6 要能过，才能走到 5/6 的缺件判断（否则红在别的原因上，测不到 1 vs 2）
-    for name in ("check_no_cross_plugin_imports.py", "check_version.py"):
+    for name in (
+        "check_no_cross_plugin_imports.py",
+        "check_version.py",
+        "check_test_count.py",
+    ):
         shutil.copy2(TOOLS / name, repo / "tools" / name)
     out = tmp_path / "pkg.tgz"
     proc = subprocess.run(
@@ -919,3 +944,239 @@ def test_argscan_still_catches_truly_missing_method(tmp_path: Path):
     )
     assert proc.returncode == 1, f"真缺失方法必须报红：\n{proc.stdout}"
     assert "this_method_never_exists" in proc.stdout
+
+
+# ---------------------------------------------------------------------------
+# 第四轮审计回归：审计行自盖章通道 / 版本段日期 / tag 指向
+# （audit-gate 严重 2 与一般 7、严重 1 的复现）
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "bad_line, why",
+    [
+        ("> 审计：audit-4 · 需先修（3 项未修）· 可发布。", "需先修与可发布同段并列"),
+        ("> 审计：终审 · 需先修（2 项严重未修）· 可发布", "需先修与可发布同段并列"),
+    ],
+)
+def test_gate_rejects_conflicting_verdict_in_one_block(tmp_path: Path, bad_line: str, why: str):
+    """同一审计段里「需先修」和「可发布」并列 = 自盖章，必须红。
+
+    旧实现取「最后一个合格词元」，于是「需先修（3 项未修）· 可发布」被判成
+    可发布、exit 0（audit-gate 实测 V7）。
+    """
+    root = make_repo(tmp_path, audit_line=bad_line)
+    proc = run_check(root)
+    assert proc.returncode == 1, f"{why} 却被判绿：\n{proc.stdout}"
+    assert "自相矛盾" in proc.stdout
+
+
+def test_gate_rejects_reappended_same_auditor(tmp_path: Path):
+    """先写「需先修」，再追加一段同名的「可发布」= 自盖章，必须红。"""
+    root = make_repo(
+        tmp_path,
+        audit_line=(
+            "> 审计：audit-4 · 需先修（3 项严重未修）\n"
+            "\n"
+            "> 审计：audit-4 · 可发布"
+        ),
+    )
+    proc = run_check(root)
+    assert proc.returncode == 1, f"同名追加被判绿：\n{proc.stdout}"
+    assert "自盖章" in proc.stdout
+
+
+def test_gate_rejects_same_auditor_as_previous_version(tmp_path: Path):
+    """把上一版本段的审计者名抄进新版本段（未派新审计）= 红（规范 §7.2-4）。"""
+    root = make_repo(tmp_path)
+    (root / "CHANGELOG.md").write_text(
+        "# 更新日志\n\n"
+        "## [0.1.0] - 2026-01-02\n\n新版本。\n\n"
+        "> 审计：audit-4 · 可发布（复用上一版结论，未派新审计）\n\n"
+        "## [0.0.9] - 2026-01-01\n\n旧版本。\n\n"
+        "> 审计：audit-4 · 可发布\n",
+        encoding="utf-8",
+    )
+    (root / "metadata.yaml").write_text("version: 0.1.0\n", encoding="utf-8")
+    (root / "main.py").write_text('VERSION = "0.1.0"\n', encoding="utf-8")
+    proc = run_check(root)
+    assert proc.returncode == 1, f"复用上一版审计者名被判绿：\n{proc.stdout}"
+    assert "复用旧结论" in proc.stdout
+
+
+@pytest.mark.parametrize(
+    "title, why",
+    [
+        ("## [0.1.0] - 08/12/2026", "日期格式不是 YYYY-MM-DD"),
+        ("## [0.1.0] - 2026-13-45", "不是真实日期"),
+        ("## [0.1.0]", "完全没有日期"),
+        ("## [0.1.0] - 2999-01-01", "日期晚于今天"),
+    ],
+)
+def test_gate_rejects_bad_changelog_date(tmp_path: Path, title: str, why: str):
+    """版本段日期必须存在、格式合法、不是未来日期（audit-gate 一般 7）。
+
+    旧实现的正则只认版本号，四种写法全部 exit 0。
+    """
+    root = make_repo(tmp_path)
+    (root / "CHANGELOG.md").write_text(
+        f"# 更新日志\n\n{title}\n\n内容。\n\n{GOOD_AUDIT}\n", encoding="utf-8"
+    )
+    proc = run_check(root)
+    assert proc.returncode == 1, f"{why} 却被判绿：{title}\n{proc.stdout}"
+
+
+# ── check_pushed.py：tag 指向 ──────────────────────────────────────────────
+# 用本地 bare 仓库当远端，避免依赖真实 origin。
+
+
+def _git(cwd: Path, *args: str) -> str:
+    proc = subprocess.run(
+        ["git", *args], cwd=str(cwd), capture_output=True, text=True, check=False
+    )
+    assert proc.returncode == 0, f"git {' '.join(args)} 失败：{proc.stderr}"
+    return proc.stdout.strip()
+
+
+def _pushed_repo(tmp_path: Path) -> tuple:
+    """造一个「已推送到本地 bare 远端」的仓库，返回 (work, bare)。"""
+    bare = tmp_path / "remote.git"
+    bare.mkdir()
+    _git(bare, "init", "--bare", "-b", "master")
+    work = tmp_path / "work"
+    work.mkdir()
+    _git(work, "init", "-b", "master")
+    _git(work, "config", "user.email", "t@example.com")
+    _git(work, "config", "user.name", "t")
+    (work / "metadata.yaml").write_text("version: 0.2.0\n", encoding="utf-8")
+    (work / "main.py").write_text('VERSION = "0.2.0"\n', encoding="utf-8")
+    (work / "CHANGELOG.md").write_text(
+        "# 更新日志\n\n## [0.2.0] - 2026-01-02\n\n内容。\n\n"
+        "> 审计：t · 可发布\n",
+        encoding="utf-8",
+    )
+    _git(work, "add", "-A")
+    _git(work, "commit", "-m", "init")
+    _git(work, "remote", "add", "origin", str(bare))
+    _git(work, "push", "-u", "origin", "master")
+    return work, bare
+
+
+def _run_pushed(work: Path, **env_extra: str) -> subprocess.CompletedProcess:
+    import os
+
+    env = dict(os.environ)
+    env.pop("CHECK_PUSHED_LAZY_TAG", None)
+    env.update(env_extra)
+    return subprocess.run(
+        [sys.executable, str(TOOLS / "check_pushed.py"), "--path", str(work)],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+
+def test_check_pushed_rejects_when_version_tag_missing(tmp_path: Path):
+    """提交都推了、但当前版本没打成 tag → 必须红。
+
+    这是仓库真实发生过的状态：metadata 是 0.1.1，HEAD 上却没有 tag，
+    旧实现只查 `--points-at HEAD`（空集）就报「可以发布」（audit-gate 严重 1）。
+    """
+    work, _bare = _pushed_repo(tmp_path)
+    proc = _run_pushed(work)
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "v0.2.0" in proc.stdout
+
+
+def test_check_pushed_accepts_when_version_tag_on_head(tmp_path: Path):
+    """对照：打了正确 tag 并推送 → 绿。"""
+    work, _bare = _pushed_repo(tmp_path)
+    _git(work, "tag", "v0.2.0")
+    _git(work, "push", "origin", "v0.2.0")
+    proc = _run_pushed(work)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_check_pushed_lazy_tag_switch_allows_untagged(tmp_path: Path):
+    """中间开发态开关：设了 CHECK_PUSHED_LAZY_TAG=1 才允许没有 tag。"""
+    work, _bare = _pushed_repo(tmp_path)
+    proc = _run_pushed(work, CHECK_PUSHED_LAZY_TAG="1")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_check_pushed_rejects_unreachable_remote(tmp_path: Path):
+    """远端不可达时必须 exit 2，不能因为「空集合 == 空集合」报绿。"""
+    work, bare = _pushed_repo(tmp_path)
+    _git(work, "tag", "v0.2.0")
+    import shutil
+
+    shutil.rmtree(bare)
+    proc = _run_pushed(work)
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+
+
+# ------------------------------------------------- 顶层目录约束（audit-gate 建议 15）
+
+
+def test_package_without_top_level_dir_is_rejected(tmp_path: Path):
+    """包根直接摊 main.py / src：必须红。
+
+    这是真实事故形状——`tar xzf -C data/plugins/` 之后 main.py 散落在
+    data/plugins/ 下，插件根本加载不到，而「打包成功」的日志照样打印。
+    """
+    files = {rel: "x\n" for rel in GOOD_MANIFEST}
+    files["data/dishes.json"] = '{"version": "1", "dishes": []}\n'
+    archive = build_package(tmp_path, files, plugin_dir=None)
+
+    proc = run_verify(archive)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "归档根目录直接摊了文件" in proc.stderr, proc.stderr
+
+
+def test_package_with_two_top_level_dirs_is_rejected(tmp_path: Path):
+    """两个并列顶层目录：解包后多一层垃圾目录，也必须红。"""
+    files = {rel: "x\n" for rel in GOOD_MANIFEST}
+    files["data/dishes.json"] = '{"version": "1", "dishes": []}\n'
+    archive = build_package(tmp_path, files)
+
+    # 再加一个并列的顶层目录（tar.gz 不能追加，只能整体重打）
+    extra = tmp_path / "extra"
+    extra.mkdir()
+    (extra / "stray.txt").write_text("x\n", encoding="utf-8")
+    with tarfile.open(archive, "r:gz") as src:
+        members = [(m, src.extractfile(m)) for m in src.getmembers()]
+        rebuilt = tmp_path / "rebuilt.tgz"
+        with tarfile.open(rebuilt, "w:gz") as dst:
+            for member, data in members:
+                dst.addfile(member, data)
+            dst.add(extra, arcname="another_plugin")
+    shutil.move(str(rebuilt), str(archive))
+
+    proc = run_verify(archive)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "顶层目录必须恰好一个" in proc.stderr, proc.stderr
+
+
+def test_verify_accepts_expected_plugin_name_argument(tmp_path: Path):
+    """传了期望名就必须核对：名字不符时红，相符时绿。"""
+    files = {rel: "x\n" for rel in GOOD_MANIFEST}
+    files["data/dishes.json"] = '{"version": "1", "dishes": []}\n'
+    archive = build_package(tmp_path, files)
+
+    ok = subprocess.run(
+        ["bash", str(VERIFY_PACKAGE), str(archive), PLUGIN_DIR],
+        capture_output=True,
+        text=True,
+    )
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    assert "与 metadata.yaml 的 name 一致" in ok.stdout
+
+    bad = subprocess.run(
+        ["bash", str(VERIFY_PACKAGE), str(archive), "astrbot_plugin_other"],
+        capture_output=True,
+        text=True,
+    )
+    assert bad.returncode == 1, bad.stdout + bad.stderr
+    assert "metadata.yaml 里的插件名" in bad.stderr

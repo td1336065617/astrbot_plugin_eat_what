@@ -158,13 +158,18 @@ def suppress_llm(event: AstrMessageEvent) -> None:
 
 
 def stay_silent(event: AstrMessageEvent) -> None:
-    """本插件有意不回复时调用：压掉 LLM 并停事件，用户看不到任何输出。
+    """本插件有意不回复时调用：只压掉 LLM，**不停事件**。
 
-    只 ``stop_event()`` 就能挡住 ``ProcessStage`` 的 LLM 分支
-    （条件要求「无结果」或「有结果且未停」），这里再压一次 LLM 作为双保险。
+    这里曾经调用 ``event.stop_event()``，那是错的：框架
+    ``pipeline/process_stage/method/star_request.py`` 是
+    ``for handler in activated_handlers: if event.is_stopped(): break``——
+    停事件会让**同一事件上后续插件的 handler 一次都不执行**（audit-deliver2 一般 1
+    实测 ``is_stopped()=True``）。而压 LLM 本来就不需要停事件：
+    ``ProcessStage`` 的 LLM 闸门只要求 ``not event.call_llm``，
+    ``suppress_llm()`` 已经置上了；本插件「不回复」的语义是「我不发结果」，
+    不是「这条事件归我独占」。
     """
     suppress_llm(event)
-    event.stop_event()
 
 
 def build_result(
@@ -250,10 +255,18 @@ async def _send_official(
             truncate_for_log(clean_text),
         )
     elif image is not None and not sent_image:
-        logger.warning(
-            "官方通道图片未能送达，文本已发送：%r",
-            truncate_for_log(image_path),
-        )
+        if clean_text:
+            logger.warning(
+                "官方通道图片未能送达，文本已发送：%r",
+                truncate_for_log(image_path),
+            )
+        else:
+            # clean_text 为空时上面那句是假话：一个字节都没尝试发（audit-deliver2
+            # 一般 2 实测日志写着「文本已发送」，实际文本为空、用户零响应）。
+            logger.warning(
+                "官方通道只有一张发不出去的图（%r），本次零响应：没有文本可兜底",
+                truncate_for_log(image_path),
+            )
 
 
 async def deliver(

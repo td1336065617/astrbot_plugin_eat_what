@@ -13,6 +13,17 @@
 #         2 = 运行环境没准备好（解释器/pytest 不可用），与"门禁不通过"区分开。
 set -euo pipefail
 
+# 组合跳过 = 全部门禁失效。曾出现过一行命令里同时带 SKIP_TESTS=1 与
+# SKIP_PUSH_CHECK=1 就绕过所有门禁的发布（audit-gate 建议 13）。
+# 只有显式声明 ALLOW_ALL_SKIPS=1（例如测试要专门验证「跳过 1/6 与 4/6 后
+# 下游门禁是否仍然红」）才放行；人手敲两个 SKIP 直接被拒。
+if [ "${SKIP_TESTS:-0}" = "1" ] && [ "${SKIP_PUSH_CHECK:-0}" = "1" ] \
+   && [ "${ALLOW_ALL_SKIPS:-0}" != "1" ]; then
+  echo "拒绝：SKIP_TESTS=1 与 SKIP_PUSH_CHECK=1 同时出现等于全部门禁失效。" >&2
+  echo "只做本地打包自测请用 PACKAGE_ONLY=1；测试需要跳过多个段请显式设 ALLOW_ALL_SKIPS=1。" >&2
+  exit 2
+fi
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
@@ -87,9 +98,11 @@ fi
 if [ "${PACKAGE_ONLY:-0}" != "1" ]; then
   echo "== 1/6 全量用例 =="
   if [ "${SKIP_TESTS:-0}" = "1" ]; then
-    echo "   （SKIP_TESTS=1，已跳过）"
+    echo "   （SKIP_TESTS=1，已跳过——用例数基线一并跳过，两者是同一步）"
   else
     "$PYTHON" -m pytest tests -q
+    echo "== 1.5/6 用例数基线（0 收集时 pytest 也是绿的，必须对数） =="
+    "$PYTHON" tools/check_test_count.py .
   fi
 
   echo "== 2/6 零耦合门禁 =="
@@ -106,9 +119,54 @@ if [ "${PACKAGE_ONLY:-0}" != "1" ]; then
   fi
 fi
 
+# ── 4.5/6 工作区干净检查 ───────────────────────────────────────────────────
+# 工作区脏时打出来的包里有「仓库里没有这个提交」的代码——正是 check_pushed 想防的
+# 同一件事：线上是新代码、仓库是旧代码，回滚没有依据（audit-gate 严重 6 实测：
+# 13 项未提交改动照样打包成功，产物里的 navVersion 在 git show HEAD:app.js 里不存在）。
+# SKIP_DIRTY_CHECK=1 只用于本地非 git 仓库自测，正式发布必须去掉。
+# ── 4.4/6 进度表未清空 = 拒绝发布 ─────────────────────────────────────────
+# PROGRESS.md 是中断恢复用的待办表。它还有 `[ ]` 说明这一版没做完，
+# 带着未完成项发版等于把「做了一半」当成品交付。
+echo "== 4.4/6 进度表检查 =="
+if [ -f PROGRESS.md ]; then
+  if todo_left="$("$PYTHON" tools/progress.py --count 2>/dev/null)"; then
+    echo "   ✓ 进度表已全部完成"
+  else
+    echo "   PROGRESS.md 里还有 ${todo_left:-若干} 项未完成：" >&2
+    "$PYTHON" tools/progress.py | sed 's/^/     /' >&2
+    die "先做完 PROGRESS.md 里的待办，或确认放弃后删掉该文件"
+  fi
+else
+  echo "   ✓ 无进度表（已收尾）"
+fi
+
+echo "== 4.5/6 工作区干净检查 =="
+if [ "${SKIP_DIRTY_CHECK:-0}" = "1" ]; then
+  echo "   ⚠ SKIP_DIRTY_CHECK=1：已跳过（仅限本地非 git 仓库自测，正式发布必须去掉）"
+elif git -C . rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  dirty="$(git -C . status --porcelain)"
+  if [ -n "$dirty" ]; then
+    echo "$dirty" | sed 's/^/     /' >&2
+    die "工作区有未提交改动：先提交再打包（产物里的代码必须能在仓库里找到对应提交）"
+  fi
+  echo "   ✓ 工作区干净"
+else
+  echo "   ⚠ 不是 git 仓库，跳过工作区检查"
+fi
+
 # ── 5/6 白名单打包 ─────────────────────────────────────────────────────────
 echo "== 5/6 白名单打包 =="
-rm -rf "$PKG_DIR"
+# 归档内的顶层目录必须是插件名本身：AstrBot 是 `tar xzf -C data/plugins/` 整体解包。
+# 此前打出来是「包根直接铺 main.py / src / pages」，解包后 data/plugins/ 下散落
+# main.py，插件加载不到，而「打包成功」的日志照样打印（audit-gate 建议 15）。
+# 现在先放一层 $PLUGIN_NAME，归档内是 astrbot_plugin_eat_what/main.py …
+# 插件名取自 metadata.yaml 的 name:，不是仓库目录名——两者不一定相同
+# （例如仓库目录叫 eat_what，包名却是 astrbot_plugin_eat_what）。
+PLUGIN_NAME="$(grep -m1 '^name:' metadata.yaml | sed 's/^name:[[:space:]]*//' | tr -d '[:space:]')"
+[ -n "$PLUGIN_NAME" ] || die "无法从 metadata.yaml 读出插件名（name: 字段为空）"
+PKG_ROOT="$PKG_DIR"
+PKG_DIR="$PKG_ROOT/$PLUGIN_NAME"
+rm -rf "$PKG_ROOT"
 mkdir -p "$PKG_DIR"
 
 missing=()
@@ -142,14 +200,14 @@ find "$PKG_DIR" -type f -exec chmod 644 {} +
 echo "   权限已统一：文件 644 / 目录 755"
 
 rm -f "$OUT"
-# 在包根目录里打包，保证归档内路径是「相对包根」而不是 ./xxx 混着来
-tar czf "$OUT" -C "$PKG_DIR" .
+# 在「上一层」打包，归档里只有一个以插件名命名的顶层目录
+tar czf "$OUT" -C "$PKG_ROOT" "$PLUGIN_NAME"
 
 # ── 5.5 产物自检：解包到干净目录后按清单断言 ───────────────────────────────
 echo "== 5.5/6 产物自检 =="
 VERIFIER="tools/verify_package.sh"
 [ -f "$VERIFIER" ] || die "缺少产物自检脚本 $VERIFIER（门禁不可跳过）"
-bash "$VERIFIER" "$OUT"
+bash "$VERIFIER" "$OUT" "$PLUGIN_NAME"
 file_count="$(tar tzf "$OUT" | grep -cvE '/$' || true)"
 
 # ── 6/6 报告 ───────────────────────────────────────────────────────────────

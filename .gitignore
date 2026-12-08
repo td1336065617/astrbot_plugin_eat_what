@@ -9,5 +9,9 @@ data/cmd_config.json
 # AstrBot 生成的 T2I 模板与临时产物（插件零引用，不得进分发）
 data/t2i_templates/
 data/temp/
-# 仅供 tools/ 与 tests/ 使用的开发期计划表，不进分发
-data/dish_plan.json
+# 测试夹具移到 tests/fixtures/dish_plan.json 后，data/ 下不该再出现它。
+# 产物门禁仍拦 data/dish_plan.json（运行期生成的计划文件不应进包）。
+# 原注释（保留供追溯）：data/dish_plan.json 只给 tests/ 当夹具用（tests/test_dishbook.py 拿它核对 96 道菜的
+# 名字与四时段分布）。**必须入库**：不进版本库的话 clone 下来少一条用例、还直接 FileNotFoundError，
+# 「clone 下来跑不出全绿」本身就是发布门禁缺口。它不进分发是靠 tools/verify_package.sh 的
+# FORBIDDEN_NAMES 拦住的（那里列了 dish_plan.json），不是靠 gitignore。

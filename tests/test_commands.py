@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
+
+from conftest import fake_image  # noqa: E402
 sys.path.insert(0, str(PLUGIN_ROOT))
 
 from src.commands import (  # noqa: E402
@@ -93,7 +95,8 @@ def env(tmp_path: Path):
     _write_json(data_dir / "dishes.json", {"version": 1, "items": dishes})
 
     for name in ("baozi.jpg", "hongshaorou.jpg", "gongbaojiding.jpg"):
-        (assets_dir / "foods" / name).write_bytes(b"\xff\xd8\xff\xe0fakejpeg")
+        # 内容合法的假图：只有文件头的会被 Gallery 判成「截断」（真的发不出去）
+        (assets_dir / "foods" / name).write_bytes(fake_image(".jpg"))
     _write_json(
         data_dir / "gallery.json",
         {
@@ -867,7 +870,48 @@ def test_handler_unmatched_text_stays_silent(env):
     assert results == []
     assert chains == []
     assert event.call_llm is True
-    assert event.is_stopped() is True
+    # **不许 stop_event()**：停事件会让同一事件上后续插件的 handler 一次都不执行
+    # （框架 star_request.py 是 `if event.is_stopped(): break`）。
+    # 「本插件不回复」的语义是「我不发结果」，不是「这条事件归我独占」。
+    assert event.is_stopped() is False
+
+
+def test_cooldown_is_per_group_not_per_user(env):
+    """同一用户在不同群：A 群吃过后，B 群不该被压制（audit-picker 严重 1）。
+
+    旧实现 cooldown_key 只取 ``platform:uid``，于是同一个人跨群共享一个冷却窗口。
+    """
+    plugin = _plugin_with_env(env, {"default_meal": "lunch", "cooldown_seconds": 60})
+
+    group_a = _real_event("aiocqhttp", "吃点什么", group_id="1001", user_id="42")
+    _record_send(group_a)
+    assert len(_collect(plugin, group_a)) == 1, "A 群第一次必须正常回"
+
+    group_b = _real_event("aiocqhttp", "吃点什么", group_id="2002", user_id="42")
+    _record_send(group_b)
+    assert len(_collect(plugin, group_b)) == 1, (
+        "同一用户在**另一个群**被 A 群的冷却压住了（冷却 key 少了群号）"
+    )
+
+    # 对照：回到 A 群，同一个用户仍在冷却里
+    group_a2 = _real_event("aiocqhttp", "吃点什么", group_id="1001", user_id="42")
+    _record_send(group_a2)
+    assert _collect(plugin, group_a2) == [], "A 群同一用户仍应在冷却中"
+
+
+def test_cooldown_is_per_user_not_per_group(env):
+    """同一群的两个人：甲吃过后，乙不该被压制（冷却不能退化成「每群一次」）。"""
+    plugin = _plugin_with_env(env, {"default_meal": "lunch", "cooldown_seconds": 60})
+
+    user_a = _real_event("aiocqhttp", "吃点什么", group_id="1001", user_id="42")
+    _record_send(user_a)
+    assert len(_collect(plugin, user_a)) == 1
+
+    user_b = _real_event("aiocqhttp", "吃点什么", group_id="1001", user_id="43")
+    _record_send(user_b)
+    assert len(_collect(plugin, user_b)) == 1, (
+        "同群里另一个人被甲的冷却压住了（冷却 key 少了用户号）"
+    )
 
 
 def test_handler_cooldown_second_message_is_silent(env):
@@ -879,7 +923,7 @@ def test_handler_cooldown_second_message_is_silent(env):
     again = _real_event("aiocqhttp", "吃点什么")
     _record_send(again)
     assert _collect(plugin, again) == []
-    assert again.is_stopped() is True
+    assert again.is_stopped() is False, "冷却只该「我不回复」，不该停掉整条事件"
 
 
 def test_handler_image_command_sends_only_an_image(env):
@@ -913,7 +957,7 @@ def test_handler_without_router_stays_silent(env):
     _record_send(event)
 
     assert _collect(plugin, event) == []
-    assert event.is_stopped() is True
+    assert event.is_stopped() is False, "路由未就绪也只该「我不回复」，不该停掉整条事件"
 
 
 # --------------------------------------------------------------- 过滤器接线
@@ -1076,8 +1120,12 @@ def test_official_suspension_point_is_already_stopped(env):
     assert event._has_send_oper is True
 
 
-def test_silent_path_is_stopped_with_empty_chain(env):
-    """冷却中：同样一个挂起点，但结果为空链且事件已停，RespondStage 不会发。"""
+def test_silent_path_yields_nothing_and_does_not_stop_event(env):
+    """冷却中：一个挂起点都不产出，且**不停事件**（不连累其他插件）。
+
+    旧用例名是 ``..._is_stopped_with_empty_chain``，把 ``stop_event()`` 当成契约锁住了。
+    那个行为是错的：停事件是「这条事件归我独占」，而冷却只需要「我不回复」。
+    """
     plugin = _plugin_with_env(env, {"default_meal": "lunch", "cooldown_seconds": 60})
     event = _real_event("aiocqhttp", "吃点什么")
     _record_send(event)
@@ -1088,7 +1136,8 @@ def test_silent_path_is_stopped_with_empty_chain(env):
     chains = _record_send(second)
     snapshots = _onion(plugin, second)
 
-    assert second.is_stopped() is True
+    assert second.is_stopped() is False, "冷却不该停事件（会掐死同事件上其他插件的 handler）"
+    assert second.call_llm is True, "仍要压掉 LLM，否则会落到大模型"
     assert chains == []
     assert all(item is None or item.chain == [] for item in snapshots), "冷却不该发出任何内容"
 

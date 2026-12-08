@@ -321,3 +321,70 @@ def test_picker_cooldown_trims_key_table():
     for index in range(picker_module.MAX_COOLDOWN_KEYS + 50):
         cooldown.allow(f"key{index}", 10_000)  # 都不过期，逼出淘汰分支
     assert len(cooldown) <= picker_module.MAX_COOLDOWN_KEYS
+
+
+# ------------------------------------------------- 回收窗口超过候选池（严重 2）
+
+
+def test_recent_window_larger_than_pool_still_avoids_repeat(book: DishBook):
+    """``recent_window`` 大于候选池时，避重不能退化成「允许重复」。
+
+    audit-picker 严重 2：``RECENT_WINDOW_MAX = 20``，而 latenight 池只有 14 道。
+    窗口 >= 池大小时「最近记录」会覆盖整个池子，``pick`` 里的 fresh 判空后
+    放宽为允许重复——用户看到的是「避重开关像是没生效」。
+    修法是先把窗口收敛到 ``len(candidates) - 1``。
+    """
+    pool_size = len(book.dishes_for("lunch"))
+    assert pool_size == 6, f"夹具池大小变了：{pool_size}"
+
+    rng = random.Random(20240101)
+    recent = RecentTracker()
+    picks = [
+        pick_and_remember(book, "lunch", "k", recent, 20, rng=rng)["id"]
+        for _ in range(pool_size)
+    ]
+
+    assert len(set(picks)) == pool_size, (
+        f"窗口 20 大于池 {pool_size} 时出现重复：{picks}"
+    )
+
+
+def test_recent_window_larger_than_pool_warns_once(book: DishBook, monkeypatch):
+    """收敛告警只报一次，不刷屏（实测未去重时 60 次抽菜打 60 条）。"""
+    import src.picker as picker_module
+
+    picker_module._WARNED_WINDOWS.clear()
+
+    grab = _Grab()
+    monkeypatch.setattr(picker_module, "logger", grab)
+
+    rng = random.Random(1)
+    recent = RecentTracker()
+    for _ in range(30):
+        pick_and_remember(book, "lunch", "k", recent, 20, rng=rng)
+
+    warnings = [m for m in grab.messages if "已收敛" in m]
+    assert len(warnings) == 1, f"同一组参数应只告警一次，实际 {len(warnings)} 条：{warnings[:3]}"
+
+
+def test_recent_window_within_pool_is_untouched(book: DishBook):
+    """窗口本来就小于池时不许被改（防止收敛逻辑把正常配置也一起压扁）。"""
+    from src.picker import _effective_window
+
+    assert _effective_window(book, "lunch", 3) == 3
+    assert _effective_window(book, "lunch", 1) == 1
+    # 边界：池 6 → 上限 5
+    assert _effective_window(book, "lunch", 6) == 5
+    assert _effective_window(book, "lunch", 5) == 5
+
+
+def test_effective_window_survives_book_without_pool(book: DishBook):
+    """读不到候选数时不许崩（按原配置走）。"""
+
+    class _Broken:
+        def dishes_for(self, meal):
+            raise RuntimeError("数据层炸了")
+
+    from src.picker import _effective_window
+
+    assert _effective_window(_Broken(), "lunch", 7) == 7

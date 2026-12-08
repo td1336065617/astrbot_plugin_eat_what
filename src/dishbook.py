@@ -357,6 +357,18 @@ class DishBook:
                     bad_top[:5],
                 )
                 return False
+            def _array_item_ok(item: Dict[str, Any]) -> bool:
+                cleaned, _reason = _clean_record(item, partial_ok=True)
+                return cleaned is not None and _record_carries_data(cleaned)
+
+            if data and not any(_array_item_ok(item) for item in data):
+                logger.warning(
+                    "用户菜单顶层数组有 %d 条但一条都带不出菜品（%s），"
+                    "按不可用处理以便从旧位置重新迁移",
+                    len(data),
+                    path,
+                )
+                return False
             return True
         if not isinstance(data, dict):
             return False
@@ -378,6 +390,24 @@ class DishBook:
                 bad[:5],
             )
             return False
+        # 元素都是对象还不够：`{"items": [{}]}` / `{"items": [{"id": "x"}]}` 也是
+        # 「结构合法、字段全废」，读出来 0 道菜。判成可用就会写死迁移标记，
+        # 旧位置的数据自此永久读不到（audit-dishbook 严重 2，实测 7 种形态全漏）。
+        # 所以真跑一遍 _clean_record：**非空 items 清洗后 0 条 = 不可用**。
+        if items:
+            usable = 0
+            for raw in items:
+                cleaned, _ = _clean_record(raw, partial_ok=True)
+                if cleaned is not None and _record_carries_data(cleaned):
+                    usable += 1
+            if usable == 0:
+                logger.warning(
+                    "用户菜单 items 有 %d 条但一条都清洗不出菜品（%s），"
+                    "按不可用处理以便从旧位置重新迁移",
+                    len(items),
+                    path,
+                )
+                return False
         return True
 
     @property
@@ -478,7 +508,15 @@ class DishBook:
             target.parent.mkdir(parents=True, exist_ok=True)
             # 原子写：先写同目录临时文件再 os.replace，避免「写一半被杀」留下坏文件、
             # 而 exists() 又让后续启动永远跳过迁移。
-            tmp = target.with_name(target.name + ".migrating")
+            # 临时名必须唯一：固定名 `<target>.migrating` 在两个进程/两个实例
+            # 同时迁移时会互踩——一方 copy2 到一半被另一方 os.replace 走，
+            # 换来一条虚假的「迁移失败 FileNotFoundError」告警（audit-dishbook 一般 1）。
+            # 与 _atomic_write 用 mkstemp 的做法保持一致。
+            fd, tmp_name = tempfile.mkstemp(
+                prefix=f".{target.name}.", suffix=".migrating", dir=str(target.parent)
+            )
+            os.close(fd)
+            tmp = Path(tmp_name)
             try:
                 shutil.copy2(legacy, tmp)
                 os.replace(tmp, target)
@@ -776,7 +814,18 @@ class DishBook:
         return _copy_item(item)
 
     def save_overlay(self) -> None:
-        """把用户改动原子写进 overlay（写前写后各做一次 JSON 自检）。"""
+        """把用户改动原子写进 overlay（写前写后各做一次 JSON 自检）。
+
+        **未 ``load()`` 的实例一律拒绝写入。** 内存里的 ``_items`` 是空的，
+        写出去就等于用「一条记录」把盘上整个用户菜单抹掉——``main.py`` 的兜底
+        分支（load 抛异常）恰好也拿到一个没加载的 DishBook，再被管理页加一道菜，
+        用户全部自定义菜就没了（audit-dishbook 严重 1，实测 2 条 → 1 条）。
+        """
+        if not self._loaded:
+            raise RuntimeError(
+                "DishBook 尚未 load()，拒绝写入用户菜单："
+                "空内存态落盘会覆盖掉磁盘上已有的用户数据"
+            )
         payload = {"version": DATA_VERSION, "items": self._overlay_payload()}
         text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
         try:
@@ -827,6 +876,17 @@ class DishBook:
                     tmp_path.unlink()
                 except OSError as exc:  # noqa: BLE001 - 清理失败也要留痕
                     logger.warning("清理临时文件失败（%s）：%s", tmp_path, exc)
+
+
+def _record_carries_data(cleaned: Dict[str, Any]) -> bool:
+    """这条清洗后的记录是否真的「带信息」——即除了 id 之外还有任何字段。
+
+    为什么判据是「不止 id」而不是「必须像一道完整的菜」：overlay 里合法存在
+    **只覆盖内置项一部分字段**的记录，例如 ``{"id": "hongshaorou", "name": "红烧肉（改良）"}``
+    （菜名改了、餐次沿用内置值），它没有 ``meals`` 但完全有效。真正该判不可用的
+    是 ``{"id": "x"}`` 这种清洗后只剩 id 的空壳——它对菜单贡献为 0。
+    """
+    return len(cleaned) > 1
 
 
 def _clean_record(raw: Any, *, partial_ok: bool) -> Tuple[Optional[Dict[str, Any]], str]:

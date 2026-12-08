@@ -326,3 +326,103 @@ def test_readme_dish_and_image_counts_match_data():
     )
     # 图库清单与文件不能对不上，否则上面两个数会自相矛盾
     assert len(gallery) >= with_image
+
+
+# ------------------------------------- 10. 菜单指令的名字全仓库只有一种写法
+def test_menu_command_name_is_consistent_everywhere():
+    """「吃什么菜单」是唯一叫法：菜单正文里不得冒出别的名字。
+
+    真实事故：``_conf_schema.json`` 的开关描述叫「吃货菜单」，而 hint 与
+    README 都写「吃什么菜单」——用户在配置面板里搜不到自己看到的那个词。
+    现在菜单正文里还会打一行标题，同样容易各写各的。
+    """
+    import re as _re
+
+    needles = ["吃货菜单", "吃啥菜单", "心情菜单"]
+    targets = [
+        PLUGIN_ROOT / "_conf_schema.json",
+        PLUGIN_ROOT / "menu.md",
+        PLUGIN_ROOT / "README.md",
+        PLUGIN_ROOT / "src" / "commands.py",
+        PLUGIN_ROOT / "pages" / "manage" / "index.html",
+    ]
+    offenders = []
+    for path in targets:
+        text = path.read_text(encoding="utf-8")
+        for needle in needles:
+            if needle in text:
+                offenders.append(f"{path.relative_to(PLUGIN_ROOT)}: {needle}")
+    assert offenders == [], f"菜单指令出现了别的叫法：{offenders}"
+
+    # 正例：schema 的 description 与 hint 必须都指向同一个名字
+    schema = json.loads((PLUGIN_ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
+    assert "吃什么菜单" in schema["menu_command"]["description"], schema["menu_command"]
+    assert "吃什么菜单" in schema["menu_command"]["hint"], schema["menu_command"]
+
+
+# ----------------------------- 2b. 同一条约束必须在所有渲染路径上成立
+def _examples_in_parens(line: str) -> list:
+    """抽出「（…）」里的菜名列表；没有括号返回空表。"""
+    found = re.search(r"[（(](.+?)[）)]", line)
+    if found is None:
+        return []
+    names = [
+        token.strip().rstrip("….").strip()
+        for token in re.split(r"[、,，]", found.group(1))
+    ]
+    return [name for name in names if name]
+
+
+def test_menu_md_meal_examples_really_belong_to_that_meal():
+    """menu.md 是「吃什么菜单」的另一份文本，README 被守住了它没被守住。
+
+    真实事故：README 的夜宵举例改成烤冷面之后，``menu.md`` 与 ``render_menu()``
+    里仍旧写着「烧烤、小龙虾、螺蛳粉」——三道都不是夜宵，用户在群里看到的
+    那份菜单和 README 对不上。
+    """
+    by_name = {item["name"]: item for item in dishes()}
+    text = (PLUGIN_ROOT / "menu.md").read_text(encoding="utf-8")
+    checked = 0
+    for line in text.splitlines():
+        commands = re.findall(r"([早午晚夜]餐吃点什么|午餐吃点什么|晚餐吃点什么|夜宵吃点什么)", line)
+        meals = {MEAL_COMMANDS[c] for c in commands if c in MEAL_COMMANDS}
+        if len(meals) != 1:
+            continue
+        meal = meals.pop()
+        for name in _examples_in_parens(line):
+            assert name in by_name, f"menu.md 举的「{name}」不在 data/dishes.json 里"
+            assert meal in by_name[name]["meals"], (
+                f"menu.md 说「{name}」能在 {meal} 抽到，"
+                f"但它在 data/dishes.json 里只属于 {by_name[name]['meals']}"
+            )
+            checked += 1
+    assert checked >= 8, f"menu.md 只校验到 {checked} 个举例，结构可能被改坏了（menu.md={PLUGIN_ROOT / 'menu.md'}）"
+
+
+def test_render_menu_meal_examples_really_belong_to_that_meal():
+    """``render_menu()`` 的产物是用户真在群里看到的那一份，同样逐条核。"""
+    from src.commands import render_menu
+
+    by_name = {item["name"]: item for item in dishes()}
+    text = render_menu(
+        total=len(dishes()),
+        by_meal={meal: 1 for meal in ("breakfast", "lunch", "dinner", "latenight")},
+        gallery_total=1,
+        gallery_available=1,
+        menu_enabled=True,
+    )
+    checked = 0
+    for line in text.splitlines():
+        commands = re.findall(r"([早午晚夜]餐吃点什么)", line)
+        meals = {MEAL_COMMANDS[c] for c in commands if c in MEAL_COMMANDS}
+        if len(meals) != 1:
+            continue
+        meal = meals.pop()
+        for name in _examples_in_parens(line):
+            assert name in by_name, f"菜单正文举的「{name}」不在 data/dishes.json 里"
+            assert meal in by_name[name]["meals"], (
+                f"菜单正文说「{name}」能在 {meal} 抽到，"
+                f"但它在 data/dishes.json 里只属于 {by_name[name]['meals']}"
+            )
+            checked += 1
+    assert checked >= 8, f"菜单正文只校验到 {checked} 个举例"

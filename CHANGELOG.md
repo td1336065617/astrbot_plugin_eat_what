@@ -4,6 +4,56 @@
 
 每个版本段必须有一行审计结论；结论为「需先修」时不得发布。
 
+## [0.1.2] - 2026-12-09
+
+本版是把五轮审计（audit-picker / audit-gate / audit-dishbook / audit-deliver2 /
+audit-webui2）的必修项一次修完的收尾版，没有新功能。
+
+### 修复
+- **冷却粒度丢了群号**：`cooldown_key` 只按「平台 + 用户」记，同一个人在不同群会
+  互相压制——A 群吃完，B 群再问就静默。改为「会话 + 用户」两段叠加；只用会话键
+  又会让同群多人共用一个冷却，两个方向都有用例锁住。
+- **`recent_window` 超过候选池时避重完全失效**：窗口 ≥ 池大小时「最近记录」把整个
+  池子覆盖掉，抽取退化为允许重复，用户看到的是「避重开关像是没生效」。夜宵池只有
+  14 道而配置上限是 20，实测连抽 16 次只出 14 个不同 id。现在窗口按池子收敛到
+  `len(candidates) - 1`，收敛时打一条去重后的 warning。
+- **图库把不是图的东西判成可用**：只验扩展名不验内容，0 字节文件、纯文本冒充的
+  `.jpg`、截断到只剩文件头的 JPEG 全部 `available=True`，日志还写「可用 3 条」。
+  新增文件头魔数与结尾标记（JPEG 的 `FF D9`、PNG 的 IEND）校验；真实 88 张图零误杀。
+- **清单里 `"good.jpg"` 与 `" good.jpg"` 静默合并**：两条元数据里后者悄悄覆盖前者，
+  现在合并时打 warning 留痕。
+- **`stay_silent()` 会停掉同一事件上其他插件的处理器**：框架的
+  `star_request.py` 是 `for handler in activated_handlers: if event.is_stopped(): break`，
+  调用 `stop_event()` 会 break 掉后续所有插件。本插件只需要不调 LLM，`suppress_llm()`
+  已经置好 `call_llm = False`，`stop_event()` 是多余且有害的。
+- **官方通道图片失败时会谎报「文本已发送」**：空文本 + 图片失败的分支照样输出
+  「文本已发送」，实际用户什么都没收到。现在按 `clean_text` 区分两种文案。
+
+### 变更
+- 发布产物改为**归档内套一层以插件名命名的顶层目录**（名字取自 `metadata.yaml` 的
+  `name:`）。此前包根直接摊 `main.py` / `src` / `pages`，`tar xzf -C data/plugins/`
+  之后 `main.py` 散落在 `data/plugins/` 下，插件加载不到，而「打包成功」照样打印。
+- `tools/release.sh` 新增两道闸：`PROGRESS.md` 还有未勾选项时拒绝打包；工作区不干净
+  时拒绝打包。同时禁止 `SKIP_TESTS=1` 与 `SKIP_PUSH_CHECK=1` 同时出现。
+- `tools/check_version.py` 加强审计行校验：审计者名字不得与上一版重复；同一版本段里
+  多个审计块不得复用同一名字；日期必须是真实且不在未来的 `YYYY-MM-DD`。
+- `tools/check_pushed.py` 不再「取不到远端 tag 就当没有」：fetch 失败直接退出 2；
+  并要求 metadata 的版本号在 HEAD 上有对应的 `v<version>` tag。
+
+### 新增
+- 根目录 `conftest.py`：默认把 `ASTRBOT_ROOT` 指到 `mkdtemp()`。此前 11 个测试文件
+  单独跑都会把含 dashboard 密码哈希的 `data/cmd_config.json` 写进插件目录。
+- 页面契约用例改为**用真 `WebApi` 返回值**比对键集合，并正则抽取 `app.js` 里所有
+  `data.xxx` / `dish.xxx` 读取点做双向差集——字段名漂移以前是静默通过。
+- 渲染桩新增控件绑定探针：10 个交互控件的监听器必须真的挂上，点击必须真的触发后端
+  请求（`btnRoll` 空实现、`filterMeal` 挂错事件都会红）。
+- `PROGRESS.md` + `tools/progress.py`：可断点续跑的工作流台账，配合 `release.sh` 的门禁。
+
+> 审计：第四轮（audit-deliver2）· 需先修项已全部修复；第五轮（audit-webui2）· 可发布。
+> 539 用例全绿（较 0.1.1 的 482 增 57 条）；反向变异 16 组全部按预期变红；
+> `check_test_count` / `check_no_cross_plugin_imports` / `check_version` / `check_pushed`
+> / `release.sh` 产物自检 / `node --check` 全绿；产物顶部只有 `astrbot_plugin_eat_what/`。
+
 ## [0.1.1] - 2026-12-08
 
 ### 修复
