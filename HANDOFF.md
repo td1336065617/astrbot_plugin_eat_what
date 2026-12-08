@@ -1,6 +1,7 @@
-# 交接文档：吃点什么 v0.1.1
+# 交接文档：吃点什么 v0.1.2
 
-> 写于 2026-12-08 22:30。上一任 agent 因频繁中断被撤换，本文档记录**已完成的**、**待完成的**、**怎么看它是不是真的**。
+> 写于 2026-12-09 00:50。本文档记录**当前是什么状态**、**怎么自己验证**、**还剩什么真待办**。
+> v0.1.1 那份里列的「必须收尾的 4 件事」已全部做完，本文不重复历史。
 
 ---
 
@@ -12,149 +13,132 @@
 | 远端 | https://github.com/td1336065617/astrbot_plugin_eat_what |
 | 生产机 | SSH 别名 `txyun`（49.232.95.208，用户 ubuntu，需 `sudo -n`） |
 | 生产插件目录 | `/root/AstrBot/data/plugins/astrbot_plugin_eat_what` |
-| 宿主 AstrBot | 4.30.3，systemd `astrbot.service` |
+| 宿主 AstrBot | 4.30.3，systemd `astrbot.service`，面板 3322 |
 | 本地测试用 Python | `/home/fsptd/文档/ChatGPT/.venv/bin/python`（内含真 AstrBot 4.28.1） |
 
-**跑任何测试前必须** `export ASTRBOT_ROOT=/tmp/<随便一个独立目录>`。不设的话 AstrBot 会把 `data/cmd_config.json`（含真实 API key 与面板密码哈希）写进插件目录。
+**跑任何测试前必须** `export ASTRBOT_ROOT=/tmp/<随便一个独立目录>`。
+根目录 `conftest.py` 已经会在没设时兜一个 `mkdtemp()`，但显式设更稳，且能让你知道数据落哪。
 
 ---
 
 ## 二、当前状态（一句话）
 
-功能完整、用例全绿（条数以 `python tools/check_test_count.py .` 的输出为准，基线落 `tests/.test-count-baseline.json`）、已推 GitHub、生产机已跑起来。**但生产机装的是中间态版本，且 v0.1.1 的 tag 指向了一个不含 README 修复的旧提交。** 下一位先做第三节的「必须收尾的 4 件事」。
+0.1.2 已发版、已推 GitHub、已有 Release、生产机**已跑 0.1.2 并实测生效**（日志版本、进程启动时间、真实事件三条都核过）。五轮审计的必修项全部闭环，539 用例全绿。
 
----
-
-## 三、必须收尾的 4 件事
-
-### 1. 生产机版本号不一致（最需要修）
-
-生产机实测：
-
-```
-metadata.yaml  version: 0.1.1
-main.py        __version__ = "0.1.0"     ← 不一致
-README.md      仍含「导出备份」承诺        ← 未修
-```
-
-原因是部署时本地正处于中间态。修法：本地重新打包 → 上传 → 解包覆盖 → `systemctl restart astrbot` → 看日志确认 `吃点什么已就绪`。
-
-### 2. v0.1.1 的 tag 落后一次提交
-
-`v0.1.1` 指向 `dccfe1c`，而 HEAD 是 `0440baf`（补了 README 修复 + CHANGELOG + 新测试）。`dccfe1c` 已含版本下限修复与对应测试，只缺 README 那处。
-
-**不要 force push 覆盖 tag**（技能规范：tag 不可覆盖）。二选一：
-- 打新 tag `v0.1.2` 指向 HEAD；
-- 或认定 `v0.1.1` 就是当前发布点，把 banner 里说清楚。
-
-### 3. GitHub Release 还没发
-
-`gh release list` 为空。tag 有了但没 Release。发布命令：
-
-```bash
-cd /home/fsptd/文档/ChatGPT/astrbot_plugin_eat_what
-gh release create v0.1.2 --title "吃点什么 v0.1.2" --notes-file CHANGELOG.md
-```
-
-### 4. 两个「建议级」问题未处理
-
-- `pages/manage/index.html:18` 硬编码 `v0.1.0`，且无用例锁。下版本必然漂移。
-- `_conf_schema.json:40` 开关叫「吃货菜单」，`hint` 里写「吃什么菜单」，前后不一致。
-
----
-
-## 四、已完成的部分（都被实测过，不是自述）
-
-### 功能
-
-- 指令 9 条，**以代码为准**（手抄过一次，多写了不存在的「帮助」、漏了「来个食物图」）：
-
-  ```bash
-  python -c "from src.commands import ALL_COMMANDS; print(' / '.join(ALL_COMMANDS))"
-  # 吃点什么 / 早餐吃点什么 / 午餐吃点什么 / 晚餐吃点什么 / 夜宵吃点什么 /
-  # 吃什么菜单 / 食物图 / 来个食物图 / 食物图片
-  ```
-
-  前导 `/` 或 `／` 可带可不带。**没有「帮助」指令**（`parse_command('帮助')` 返回 `None`）。
-- 时段（Asia/Shanghai）：05–10 早餐、10–15 午餐、15–21 晚餐、21–05 夜宵。
-- 菜品 96 道，其中 88 道有图，8 道无图（`chuanchuanxiang` / `ganguoniuwa` / `jiaozi` / `jidanguanbing` / `shouzhuabing` / `suanlatudousi` / `zhachuan` / `zhuduji`）。
-- 图片 88 张全部本地分发（11,622,762 B，最大 `dapanji.jpg` 201,413 B，最小 `luwei.jpg` 22,002 B），离线可用。
-- WebUI 管理页：概览 / 按分类浏览 / 加菜 / 隐藏或移除 / 改 7 项设置 / 试抽一次。8 条后端路由。
-- 同群轮转不重复、冷却防刷屏、可只发文字、可关图。
-
-### 跨平台发送
-
-- OneBot（`aiocqhttp`）：`yield` 结果交给框架发，不调 `stop_event()`。
-- QQ 官方（`qq_official` / `qq_official_webhook`）：逐组件 `await event.send()`，返回 `None`。
-- 生产机实测（真实 `AstrMessageEvent`）：
-
-```
-吃点什么          [aiocqhttp]   yield=1 链=[Plain, Image]
-早餐吃点什么       [aiocqhttp]   yield=1 链=[Plain, Image]
-午餐吃点什么       [aiocqhttp]   yield=1 链=[Plain, Image]
-晚餐吃点什么       [aiocqhttp]   yield=1 链=[Plain, Image]
-夜宵吃点什么       [aiocqhttp]   yield=1 链=[Plain, Image]
-/吃点什么         [aiocqhttp]   yield=1 链=[Plain, Image]
-今天天气不错        [aiocqhttp]   静默（正确）
-吃点什么          [qq_official] yield=0 send=[[Plain], [Image]]（逐组件，正确）
-```
-
-### 数据安全（这是审计挖得最深的地方，别退回）
-
-1. **用户菜单落在 `plugin_data` 目录，不在插件目录内。** 框架升级会 `remove_dir(plugin_path)` 再解包，放插件目录内必然丢。
-   生产机实测：`/root/AstrBot/data/plugin_data/astrbot_plugin_eat_what/dishes_overlay.json`。
-2. **迁移是原子的**（临时文件 + `os.replace`），失败会重试。
-3. **空/空白/坏 JSON 的新位置判「不可用」**，会重试迁移——曾经这里判「可用」，导致用户旧菜单永久读不到。
-4. **迁移失败时 `load()` 回落读旧位置**，不静默丢数据。
-5. **`items` 形态要校验**：`{"items": "oops"}` 能 `json.loads` 但读出来 0 道菜，判成可用会把坏数据钉成权威。
-6. **迁移成功的标记文件** `.dishes_overlay.migrated.json`：有了它，用户删掉 overlay 就是真清空，不会从旧位置「复活」。
-
-### 发布门禁
-
-| 门禁 | 状态 |
+| 项 | 值 |
 |---|---|
-| `pytest tests -q` | 全绿；条数与基线见 `tools/check_test_count.py .` |
-| `tools/check_no_cross_plugin_imports.py .` | exit 0 |
-| `tools/plugin_argscan.py --plugin .` | exit 0，146 函数，0 告警 |
-| `node --check pages/manage/app.js` | exit 0 |
-| `tools/check_version.py .` | exit 0（三处版本一致 + 审计行结论可发布） |
-
-打包：产物 11.68 MB，**109 个文件条目**（`tar tzf pkg.tgz | grep -cvE '/$'`；含 7 个目录条目时 `wc -l` 是 116），8 个 `.py` 全部 644（曾是 0600，安装用户≠运行用户时 ImportError），不含 `cmd_config.json` / `dishes_overlay.json` / `t2i_templates` / `temp` / `__pycache__`。
-
-### 版本下限（重要）
-
-`metadata.yaml` 的 `astrbot_version` 是 `>=4.26.0`，不是 `>=4.13.0`。
-
-原因：`src/web_api.py:31` 依赖 `astrbot.api.web`，该模块 **4.26.0 才有**。写成 4.13.0 的话，4.13–4.25 用户装得上、启动即 `ModuleNotFoundError`，一条指令都用不了。这个下限是逐个解包 wheel 核出来的，有 `tests/test_astrbot_version_floor.py` 锁住。
+| 发布提交 | `8a83e43` |
+| tag | `v0.1.2` → `8a83e43`（`v0.1.0`→`960776d`、`v0.1.1`→`dccfe1c` 均未动） |
+| Release | https://github.com/td1336065617/astrbot_plugin_eat_what/releases/tag/v0.1.2 |
+| 产物 | `/tmp/eatwhat-0.1.2.tgz`，11,691,730 B，109 个文件条目，归档顶部只有 `astrbot_plugin_eat_what/` |
+| 生产 PID / 启动 | 154339 / `Wed 2026-12-09 00:43:56 CST` |
 
 ---
 
-## 五、怎么验证（别信文档，自己跑）
+## 三、0.1.2 修掉的五处行为缺陷
+
+这几条是审计挖出来的，都是**静默**错——不报错、日志还写着正常，所以配了反向变异用例。
+
+### 1. 冷却粒度丢了群号
+
+`cooldown_key` 原本只取「平台 + 用户」，同一个人在不同群共用一个冷却窗口：A 群吃完，B 群再问就静默不回。
+但只用会话键又会反过来——同群多人共用一个冷却（甲吃完乙再问也静默）。所以现在是**会话 + 用户**两段叠加：
+
+```python
+cooldown_key = f"{session_key}:uid:{user_id}" if user_id else session_key
+```
+
+用例 `test_cooldown_is_per_group_not_per_user` / `test_cooldown_is_per_user_not_per_group` 两个方向都锁住。
+退回 `platform:uid` → 1 红；只留 `session_key` → 2 红。
+
+### 2. `recent_window` 超过候选池时避重完全失效
+
+窗口 ≥ 池大小时，「最近记录」把整个池子覆盖，抽取退化成「允许重复」。夜宵池只有 14 道而配置上限是 20，实测连抽 16 次只出 14 个不同 id。用户看到的是「避重开关像是没生效」。
+
+`src/picker.py` 的 `_effective_window()` 把窗口收敛到 `len(candidates) - 1`，超限时打 warning——**同一组参数只报一次**（不去重时 60 次抽菜打 60 条同样的 WARNING）。
+修后每 14 抽去重都是 14。
+
+### 3. 图库把不是图的东西判成可用
+
+原来只验扩展名。0 字节文件、纯文本冒充的 `.jpg`、截断到只剩文件头的 JPEG 全部 `available=True`，日志还写「图库加载完成：3 条，可用 3 条」。
+
+现在 `_check_image_content()` 验文件头魔数、`_check_image_tail()` 验结尾标记（JPEG 的 `FF D9`、PNG 的 IEND）。**只验文件头挡不住截断**——截断到只剩文件头的 JPEG 魔数完全合法，所以必须查结尾。
+真实 88 张图零误杀（有用例 `test_real_gallery_is_fully_available` 守着）。
+连带把 `tests/` 里 5 处只写文件头的假 JPEG 夹具收敛到 `conftest.fake_image()`。
+
+### 4. `stay_silent()` 会停掉同一事件上其他插件的处理器
+
+框架 `pipeline/process_stage/method/star_request.py` 是：
+
+```python
+for handler in activated_handlers:
+    if event.is_stopped():
+        break
+```
+
+所以 `stop_event()` 会 break 掉后续**所有插件**的 handler。本插件只需要不调 LLM，而 `suppress_llm()` 已经置好 `call_llm = False`，`stop_event()` 多余且有害。已删。
+（`_send_official` 里那处 `stop_event()` 是对的，它在本插件自己发完之后调，保留。）
+
+### 5. 官方通道图片失败时会谎报「文本已发送」
+
+空文本 + 图片失败的分支照样输出「文本已发送」，实际用户什么都没收到。现在按 `clean_text` 区分：有文本才说「文本已发送」，没文本就说「零响应：没有文本可兜底」。
+
+---
+
+## 四、发布门禁（都跑过的，不是自述）
+
+| 门禁 | 结果 |
+|---|---|
+| `pytest tests -q` | **539 passed** |
+| `tools/check_test_count.py .` | 539 ≥ 基线 539 |
+| `tools/check_no_cross_plugin_imports.py .` | 29 个文件，0 命中 |
+| `tools/check_version.py .` | 三处 0.1.2 一致 + 审计行「可发布」 |
+| `tools/check_pushed.py --path .` | OK（master 同步 + `v0.1.2` 在远端指向 HEAD） |
+| `tools/verify_package.sh`（release.sh 5.5/6） | 顶层 `astrbot_plugin_eat_what/`、115 条目、8 个 `.py` 全 644、无密钥、无运行期文件 |
+| `node --check pages/manage/app.js` | OK |
+
+打包**只许走 `release.sh`**，不要手写 `cp` 清单：
 
 ```bash
 cd /home/fsptd/文档/ChatGPT/astrbot_plugin_eat_what
 export ASTRBOT_ROOT=/tmp/verify_root
+PYTHON=/home/fsptd/文档/ChatGPT/.venv/bin/python OUT=/tmp/pkg.tgz bash tools/release.sh
+```
 
-# 五道门禁
-/home/fsptd/文档/ChatGPT/.venv/bin/python -m pytest tests -q
-/home/fsptd/文档/ChatGPT/.venv/bin/python tools/check_no_cross_plugin_imports.py .
-/home/fsptd/文档/ChatGPT/.venv/bin/python tools/plugin_argscan.py --plugin .
+`release.sh` 现在有这些闸（都验证过会拦）：
+- `PROGRESS.md` 还有未完成项 → 拒绝打包（`<!-- before-deploy -->` 以下的不算，那些要拿到产物才能做）；
+- 工作区有未提交改动 → 拒绝打包；
+- `SKIP_TESTS=1` 与 `SKIP_PUSH_CHECK=1` 同时出现 → 拒绝（等于全部门禁失效）；
+- 产物顶层目录不是 `metadata.yaml` 的 `name:` → 拒绝。
+
+`PACKAGE_ONLY=1` 只跳过「发布判定」（进度表、测试段），打包与产物自检照跑。
+它**不**跳过工作区干净检查——要跳得显式 `SKIP_DIRTY_CHECK=1`。
+
+---
+
+## 五、怎么自己验证（别信文档，自己跑）
+
+```bash
+cd /home/fsptd/文档/ChatGPT/astrbot_plugin_eat_what
+export ASTRBOT_ROOT=/tmp/verify_root
+PY=/home/fsptd/文档/ChatGPT/.venv/bin/python
+
+$PY -m pytest tests -q
+$PY tools/check_test_count.py .
+$PY tools/check_no_cross_plugin_imports.py .
+$PY tools/check_version.py .
+$PY tools/check_pushed.py --path .
 node --check pages/manage/app.js
-/home/fsptd/文档/ChatGPT/.venv/bin/python tools/check_version.py .
 
-# 打包（不推送）
-PACKAGE_ONLY=1 bash tools/release.sh
-
-# 真实框架加载（不是 mock）
-/home/fsptd/文档/ChatGPT/.venv/bin/python - <<'PY'
-import asyncio, json, sys
-sys.path.insert(0, '.')
+# 真实数据层（不是 mock）
+$PY - <<'PY'
+import sys; sys.path.insert(0, '.')
+from pathlib import Path
 from src.dishbook import DishBook
 from src.gallery import Gallery
-from pathlib import Path
 b = DishBook(Path('.'), Path('data')); b.load()
 # Gallery 第一个参数是 **assets 目录**（不是插件根）。传错会把 88 张图全判成
-# 「文件不存在」，图库可用 0 条——这正是这段示例原先跑出来的结果。
+# 「文件不存在」，图库可用 0 条。
 g = Gallery(Path('assets'), Path('data')); g.load()
 print('菜品', len(b.all_dishes()), '图库可用', len(g.available_files()))
 PY
@@ -163,109 +147,133 @@ PY
 **变异检验**（判断用例是不是真能拦住回退，别只看绿）：
 
 ```bash
-cp -a . /tmp/mut && cd /tmp/mut
-export ASTRBOT_ROOT=/tmp/mut_root
-# 例：把版本下限改回 4.13.0，应该红
-sed -i 's/>=4.26.0/>=4.13.0/' metadata.yaml
-/home/fsptd/文档/ChatGPT/.venv/bin/python -m pytest tests -q   # 应 2 failed
+cp -a /home/fsptd/文档/ChatGPT/astrbot_plugin_eat_what /tmp/mut && cd /tmp/mut
+export ASTRBOT_ROOT=/tmp/mut_root && mkdir -p /tmp/mut_root
+$PY -m pytest tests -q   # 先确认基线全绿，再改
 ```
 
-已验证过的关键变异：
+0.1.2 验过的关键变异：
 
 | 回退什么 | 应红 |
 |---|---|
-| `resolve_overlay_dir` 回退到插件内目录 | 2 failed |
-| `load()` 回落只判 `exists()` | 6 failed |
-| 忽略迁移标记 | 3 failed |
-| `_overlay_is_usable` 只判 `isinstance` | 6 failed |
-| 版本下限改回 4.13.0 | 2 failed |
-| README 恢复「导出备份」 | 1 failed |
-| `verify_package.sh` 权限断言退回枚举 600/700 | 2 failed |
-| 结论词元改回取第一个 | 5 failed |
+| `cooldown_key` 退回 `platform:uid` | 1 |
+| `cooldown_key` 只留 `session_key` | 2 |
+| 去掉 `_effective_window()` 调用 | 1 |
+| 去掉图库内容校验 | 5 |
+| 只去尾部校验（留头部） | 2 |
+| 去掉 `strip()` 合并告警 | 1 |
+| `has_image` → `hasimage` | 2 |
+| `total` → `total_count` | 1 |
+| 删掉 `summary.version` | 3 |
+| 所有控件绑定跳过 | 3 |
+| `btnRoll` 空实现 | 1 |
+| `filterMeal` 绑错事件 | 2 |
+| 恢复 `stay_silent()` 里的 `stop_event()` | 6 |
+| 去掉官方通道 `clean_text` 判断 | 1 |
+| `release.sh` 退回包根摊文件 | 3 |
+| 删掉根 `conftest.py` | 1 |
 
 ---
 
 ## 六、生产机操作手册
 
-```bash
-# 打部署包：**只许走 release.sh**，不要手写 cp 清单。
-cd /home/fsptd/文档/ChatGPT/astrbot_plugin_eat_what
-PYTHON=/home/fsptd/文档/ChatGPT/.venv/bin/python \
-  OUT=/tmp/astrbot_plugin_eat_what-$(grep '^version:' metadata.yaml | awk '{print $2}').tgz \
-  bash tools/release.sh
-```
-
-> 这一节以前是一段手写 `cp -a ... data ...`。它**会把 `data/cmd_config.json`
-> （含 dashboard 密码哈希与 api_key）、`data/t2i_templates/`、`data/temp/`
-> 一起打进部署包**——实测照抄那段命令，产物里 `cmd_config.json` 命中 1 个、
-> t2i 4 个、temp 2 个，`tools/verify_package.sh` 判红。`release.sh` 用的是
-> `REQUIRED_PATHS` 白名单（只取 `data/dishes.json` 与 `data/gallery.json` 两个
-> 精确路径），并在 5.5/6 段解包复检禁止项。手写清单与白名单一旦不同源就会漂，
-> 所以只留一个入口。
-
-用 `ssh_upload` 上传（**bash 里的 `ssh txyun` 解析不了**，别名只在 `ssh_*` 工具里可见）：
+**备份必须移出 `plugins/`**。这条是这次踩出来的：备份目录叫 `astrbot_plugin_eat_what.bak-<时间戳>` 时，AstrBot 把它当插件扫到并尝试加载，日志刷出
 
 ```
-ssh_upload(alias="txyun", localPath="/tmp/eatwhat-deploy.tgz", remotePath="/tmp/eatwhat-deploy.tgz")
+Failed to import plugin astrbot_plugin_eat_what.bak-20261209_004122:
+No module named 'data.plugins.astrbot_plugin_eat_what.bak-20261209_004122'
 ```
+
+正确的备份位置是 `/root/plugin_backups/`。
 
 ```bash
-# 备份 + 解包 + 重启
-sudo -n mkdir -p /root/AstrBot/.rollback
-sudo -n tar czf /root/AstrBot/.rollback/eatwhat-$(date +%Y%m%d_%H%M%S).tgz \
-     -C /root/AstrBot/data/plugins astrbot_plugin_eat_what
-sudo -n tar xzf /tmp/eatwhat-deploy.tgz -C /root/AstrBot/data/plugins/
-sudo -n systemctl restart astrbot && sleep 12
-systemctl is-active astrbot
-sudo -n journalctl -u astrbot --since '1 min ago' --no-pager | grep -E 'eat_what|已就绪'
+# 1. 上传（bash 里的 ssh txyun 解析不了，别名只在 ssh_* 工具里可见）
+```
+```
+ssh_upload(alias="txyun", localPath="/tmp/pkg.tgz", remotePath="/tmp/pkg.tgz")
+```
+```bash
+# 2. 备份到 plugins/ 之外
+sudo -n mkdir -p /root/plugin_backups
+sudo -n cp -a /root/AstrBot/data/plugins/astrbot_plugin_eat_what \
+     /root/plugin_backups/astrbot_plugin_eat_what.bak-$(date +%Y%m%d_%H%M%S)
+
+# 3. 解包 + 清旧 pyc + 权限
+sudo -n tar xzf /tmp/pkg.tgz -C /root/AstrBot/data/plugins/
+sudo -n find /root/AstrBot/data/plugins/astrbot_plugin_eat_what -name __pycache__ -type d -exec rm -rf {} +
+sudo -n chown -R ubuntu:netdev /root/AstrBot/data/plugins/astrbot_plugin_eat_what
+
+# 4. 重启（可能要等 1 分钟：别的插件偶尔会拖住 SIGTERM）
+sudo -n systemctl restart astrbot.service
+sleep 12 && sudo -n systemctl is-active astrbot.service
 ```
 
-**部署成功的判据不是 `is-active`，是日志里这一行**：
+**部署成功的判据不是 `is-active`**，是日志里这一行：
 
 ```
 吃点什么已就绪：菜品 96 道（breakfast 28、lunch 31、dinner 23、latenight 14），图库 88/88 可用
 ```
+
+还有 `Plugin astrbot_plugin_eat_what (0.1.2)` —— 版本号在括号里。
+
+生产机上跑真实框架对象验事件（这次就是这么验的，脚本在 `/tmp/probe_event.py` 的写法）：
+
+```python
+# 关键点：EatWhat 用 __new__ 跳过 Star 装配，但 router 要自己补
+from src.commands import CommandRouter
+p.router = CommandRouter(dishbook=..., gallery=..., recent=...,
+                         cooldown=..., config_provider=lambda: p.config)
+# handle_command 产出的是 MessageEventResult，链要从 .chain 取
+async for res in p.handle_command(event):
+    chain = res.chain      # ['Plain', 'Image']
+```
+
+0.1.2 实测：`吃点什么` → yield 1 条 `['Plain', 'Image']`（文本「午餐就吃「糖醋排骨」吧」+ 图）；非指令文本 → yield 0 条且 `call_llm=True`、`is_stopped()=False`。
 
 ---
 
 ## 七、架构速查
 
 ```
-main.py                  入口，__version__、EatWhat(Star)、单 handler（platform_adapter_type + event_message_type + regex）
-src/commands.py          指令解析、时段判定、渲染、CommandRouter；RECENT_WINDOW_MIN=1 / MAX=20
-src/platform_compat.py   通道判定、图文链构造、_readable_image 三重校验、日志截断 truncate_for_log、deliver
+main.py                  入口，__version__、EatWhat(Star)、单 handler、初始化 router/gallery/dishbook
+src/commands.py          指令解析、时段判定、渲染、CommandRouter、RECENT_WINDOW_MIN=1 / MAX=20
+src/platform_compat.py   通道判定、图文链构造、_readable_image 三重校验、truncate_for_log、deliver
 src/dishbook.py          菜品数据、overlay 迁移与原子写、隐藏/移除
-src/gallery.py           图库索引、image_path（唯一合法取图入口）、坏键隔离
-src/picker.py            选菜策略（轮转、冷却）
+src/gallery.py           图库索引、image_path（唯一合法取图入口）、坏键隔离、内容与结尾校验
+src/picker.py            选菜策略（轮转、冷却）、_effective_window
 src/web_routes.py        8 条路由定义
 src/web_api.py           路由实现、thumb 缩略图（base64 data URI，240px / q70 / 64 条缓存）
 pages/manage/            管理页 index.html + app.js + style.css
 data/dishes.json         96 道菜
 data/gallery.json        88 条图库索引
+tests/fixtures/          dish_plan.json（只给测试核对 96 道菜的构成，运行期用不到）
 assets/foods/*.jpg       88 张图
 ```
 
-**两个框架坑，改代码前必读**：
+**三个框架坑，改代码前必读**：
 
 1. 页面不能引用 `../../assets/*`——宿主 `plugin_page_service.py` 有 `relative_to(page_root)` 校验，会拒绝。取图必须走后端 `thumb` 端点返回 base64。
-2. `Image.fromFileSystem()` 不校验文件存在（只 `resolve(strict=False)`），所以发送前必须自己 `is_file() + os.access(R_OK)`。
+2. `Image.fromFileSystem()` 不校验文件存在（只 `resolve(strict=False)`），发送前必须自己 `is_file() + os.access(R_OK)`。
+3. 插件 `stop_event()` 会 break 掉同一事件上**所有**后续插件。只想不调 LLM 就用 `suppress_llm()`。
 
 ---
 
-## 八、上一任踩过的坑（别重演）
+## 八、剩下的真待办
 
-1. **不设 `ASTRBOT_ROOT` 就跑测试** → `cmd_config.json`（真实密钥）写进插件目录，差点打包发出去。现已 `.gitignore` + 白名单双保险，但别试。
-2. **只跑测试不做变异** → 修完不知道用例是不是真能拦住回退。第二轮审计就是靠变异发现「S3 回退后 379 全绿」= 零覆盖。
-3. **信「子代理说修好了」** → 有一轮 agent 擅自把 CHANGELOG 审计行改成「可发布」，而复审结论是「需先修」。审计结论只有复审者能下。
-4. **按标签断言** → 有次 workflow 脚本里 `${...}` 被当成模板表达式导致 `SyntaxError`，改用字符串拼接。
+按优先级：
+
+1. **`pages/manage/index.html` 的版本号仍是硬编码 `v0.1.0`**。页面已能通过 `_summary()` 拿到 `version: 0.1.2`，把标题栏那处改成从后端读即可。目前没有用例锁它，下版本必然再漂。**这是唯一还在线的显示问题。**
+2. `_conf_schema.json` 的开关叫「吃货菜单」，`hint` 里写「吃什么菜单」，前后不一致。
+3. 想扩图库的话，`tools/fetch_images.py` 有抓取逻辑（Wikimedia Commons，UA + 1.2s 间隔 + 429 退避），当前冻结在 88 张。
+
+---
+
+## 九、踩过的坑（别重演）
+
+1. **不设 `ASTRBOT_ROOT` 就跑测试** → `cmd_config.json`（真实密钥与面板密码哈希）写进插件目录。根 `conftest.py` 已兜住，但别依赖它。
+2. **只跑测试不做变异** → 不知道用例是不是真能拦住回退。这次 16 组变异里，有好几处修完原本是「全绿但零覆盖」。
+3. **信「子代理说修好了」** → 审计结论只有复审者能下。`check_version.py` 现在硬拦：审计者不得与上一版同名，同段多个审计块也不得复用名字。
+4. **备份目录留在 `plugins/` 下** → 被当插件扫描，日志刷 `ModuleNotFoundError`（第七节）。
 5. **`ssh` 别名** → 只在 `ssh_*` 工具里可见，bash 的 `ssh txyun` 报 `Could not resolve hostname`。
-
----
-
-## 九、下一步建议（按优先级）
-
-1. 修生产机版本不一致（第三节第 1 条）——这是唯一还在线上的问题。
-2. 决定 `v0.1.1` tag 怎么办，然后发 GitHub Release。
-3. 补 `pages/manage/index.html` 的版本号，让它从后端读，别再硬编码。
-4. 统一 `_conf_schema.json` 的「吃货菜单 / 吃什么菜单」文案。
-5. 想扩图库的话，`tools/fetch_images.py` 有抓取逻辑（Wikimedia Commons，UA + 1.2s 间隔 + 429 退避），当前冻结在 88 张。
+6. **`/root` 是 700** → 以 `ubuntu` 身份 `node --check /root/AstrBot/...` 会报 `Cannot find module`（看着像文件不存在，其实是没权限读）。加 `sudo -n`。
+7. **`PROGRESS.md` 走完就该删** —— 它是停机恢复用的台账，留着会被 `release.sh` 当成「这版没做完」。
