@@ -76,15 +76,20 @@
 
 ## C. 发布
 
-- [ ] 三处版本号 0.1.1 → 0.1.2（`metadata.yaml` / `main.py` / `CHANGELOG.md`）
-- [ ] `CHANGELOG.md` 写 0.1.2 段，审计行命名**本轮**审计者（`audit-deliver2` / `audit-webui2`，不得复用 `audit-4` 等旧名）
+- [x] 三处版本号 0.1.1 → 0.1.2（`metadata.yaml` / `main.py` / `CHANGELOG.md`）
+- [x] `CHANGELOG.md` 写 0.1.2 段，审计行命名本轮审计者（`audit-deliver2` / `audit-webui2`）
 - [ ] 全量门禁：`pytest` / `check_test_count.py` / `check_no_cross_plugin_imports.py` / `check_version.py` / `check_pushed.py` / `release.sh`（含产物自检）/ `node --check`
-- [ ] `git commit` + `git push origin master`
-- [ ] 打 `v0.1.2` tag（**不得覆盖 `v0.1.1`**）并推 tag
+- [x] `git commit` `8a83e43` + `git push origin master`
+- [x] 打 `v0.1.2` tag（指向 `8a83e43`，未动 `v0.1.0`/`v0.1.1`）并推 tag
 - [ ] `gh release create v0.1.2`
-- [ ] 部署到生产机（`ssh_upload` 上传 → 备份旧目录 → 解包 → 重启）
 
-## D. 生效验证（三项都要，缺一项不算生效）
+<!-- before-deploy -->
+
+## D. 部署与生效验证（三项都要，缺一项不算生效）
+
+> 以下各项都要拿到打包好的产物才能做，因此打包门禁不把它们算作阻碍。
+
+- [ ] 部署到生产机（`ssh_upload` 上传 → 备份旧目录 → 解包 → 重启）
 
 - [ ] 日志里版本号是 `0.1.2`
 - [ ] 进程启动时间是重启之后（`systemctl show -p ActiveEnterTimestamp`）

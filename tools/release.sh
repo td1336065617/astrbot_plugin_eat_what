@@ -128,12 +128,17 @@ fi
 # PROGRESS.md 是中断恢复用的待办表。它还有 `[ ]` 说明这一版没做完，
 # 带着未完成项发版等于把「做了一半」当成品交付。
 echo "== 4.4/6 进度表检查 =="
-if [ -f PROGRESS.md ]; then
-  if todo_left="$("$PYTHON" tools/progress.py --count 2>/dev/null)"; then
+# PACKAGE_ONLY=1 是「只打产物、不做发布判定」，跳过本段；发布判定仍会拦住
+if [ "${PACKAGE_ONLY:-0}" = "1" ]; then
+  echo "   ⚠ PACKAGE_ONLY=1：跳过进度表门禁（不做发布判定）"
+elif [ -f PROGRESS.md ]; then
+  # 只数标记线以上的项：线下的（部署、按日志核对版本号、管理页渲染）要拿到
+  # 产物才能做，算进来会让「要产物才能勾 / 要勾完才打包」互相卡死。
+  if todo_left="$("$PYTHON" tools/progress.py --before-deploy --count 2>/dev/null)"; then
     echo "   ✓ 进度表已全部完成"
   else
     echo "   PROGRESS.md 里还有 ${todo_left:-若干} 项未完成：" >&2
-    "$PYTHON" tools/progress.py | sed 's/^/     /' >&2
+    "$PYTHON" tools/progress.py --before-deploy | sed 's/^/     /' >&2
     die "先做完 PROGRESS.md 里的待办，或确认放弃后删掉该文件"
   fi
 else
