@@ -222,6 +222,9 @@ def main() -> int:
     # 先 fetch：本地 origin/master 过期时，远端已被别人推进也照样报绿
     # （audit-gate 一般 8 场景 F 实测 exit 0）。fetch 失败时用 gh API 兜底，
     # 两条都不通才判「判断不了」（仍然 fail-closed）。
+    # upstream 必须在两个分支之前就定义：上一次发布时 git fetch 不通，走的是 gh API 兜底，
+    # 末尾的 print 引用了只在 fetch 成功分支里赋值的 upstream → UnboundLocalError。
+    upstream = f"{args.remote}/{branch}"
     code, _, ferr = _git("fetch", "--quiet", args.remote, cwd=root)
 
     head_sha = ""
@@ -247,7 +250,6 @@ def main() -> int:
         print(f"[check_pushed] git fetch 不通，改用 gh API 核实：远端 {slug}@{branch} == HEAD")
         ahead = 0
     else:
-        upstream = f"{args.remote}/{branch}"
         code, _, err = _git("rev-parse", "--verify", upstream, cwd=root)
         if code != 0:
             print(f"[check_pushed] 找不到远端分支 {upstream}（先 fetch，或确认 remote/分支名）：{err}")

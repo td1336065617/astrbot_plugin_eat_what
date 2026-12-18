@@ -1277,3 +1277,36 @@ def test_verify_accepts_expected_plugin_name_argument(tmp_path: Path):
     )
     assert bad.returncode == 1, bad.stdout + bad.stderr
     assert "metadata.yaml 里的插件名" in bad.stderr
+
+
+def test_check_pushed_gh_fallback_path_does_not_crash(tmp_path: Path, monkeypatch):
+    """git fetch 不通、走 gh API 兜底时，最终 OK 分支不能崩（upstream 未定义）。
+
+    真实事故：0.2.0 发布时 git fetch 不通，check_pushed 走 gh 兜底，
+    然后在 print 里用了只在 fetch 成功分支赋值的 upstream → UnboundLocalError。
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("check_pushed_gh_test", TOOLS / "check_pushed.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    work, _bare = _pushed_repo(tmp_path)
+    _git(work, "tag", "v0.2.0")
+    _git(work, "push", "origin", "v0.2.0")
+    _git(work, "remote", "set-url", "origin", "https://github.com/owner/repo.git")
+
+    real_git = mod._git
+
+    def fake_git(*args, cwd=None):
+        if args and args[0] == "fetch":
+            return 1, "", "fetch failed (network)"
+        return real_git(*args, cwd=cwd)
+
+    head = _git(work, "rev-parse", "HEAD")
+    monkeypatch.setattr(mod, "_git", fake_git)
+    monkeypatch.setattr(mod, "_gh_remote_head", lambda slug, branch: (0, head))
+    monkeypatch.setattr(mod, "_remote_tags", lambda remote, cwd: {"v0.2.0"})
+    monkeypatch.setattr(sys, "argv", ["check_pushed.py", "--path", str(work)])
+
+    assert mod.main() == 0
