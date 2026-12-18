@@ -12,6 +12,8 @@
 前缀容忍：只剥一个 ``/``（半角或全角），全角空格 ``\\u3000`` 视同空格，
 首尾空白（含尾随的中文标点）一律忽略。不命中的消息本插件完全不管。
 
+变体（2026-12-09）：吃啥 / 中午吃啥 / 食乜嘢 / 吃啥子 / 整点啥 这类短语与方言走 _VARIANT_SOURCE 的整句语法（见 PERIOD_WORDS）；闸门 COMMAND_PATTERN 与 parse_command 都要放行，缺一个都等于没实现。
+
 本模块只依赖数据层（dishbook / gallery / picker），不碰平台对象，
 所以能脱离 astrbot 单测；平台差异全部在 :mod:`src.platform_compat`。
 """
@@ -19,6 +21,7 @@
 from __future__ import annotations
 
 import random
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Optional
@@ -83,11 +86,89 @@ ALL_COMMANDS = tuple(
     list(DISH_COMMANDS) + list(MEAL_COMMANDS) + list(MENU_COMMANDS) + list(IMAGE_COMMANDS),
 )
 
+# ---------------------------------------------------------------------------
+# 变体匹配：方言 / 短语 / 多关键词（2026-12-09 新增）
+# ---------------------------------------------------------------------------
+#: 口语里的时段词 → 时段；``None`` 表示「说了个不限定时段的口语前缀」，
+#: 交给 ``default_meal`` 决定（和光说「吃点什么」一样）。
+#: 「晚上」归晚餐：「晚上吃啥」在中文里就是问晚饭；真半夜的问法另有「夜宵/宵夜/深夜」。
+PERIOD_WORDS: dict[str, Optional[str]] = {
+    "早餐": "breakfast",
+    "早饭": "breakfast",
+    "早上": "breakfast",
+    "早晨": "breakfast",
+    "清早": "breakfast",
+    "早点": "breakfast",
+    "午餐": "lunch",
+    "午饭": "lunch",
+    "中饭": "lunch",
+    "中午": "lunch",
+    "晚餐": "dinner",
+    "晚饭": "dinner",
+    "傍晚": "dinner",
+    "晚上": "dinner",
+    "夜宵": "latenight",
+    "宵夜": "latenight",
+    "半夜": "latenight",
+    "深夜": "latenight",
+    "今天": None,
+    "今日": None,
+    "今儿": None,
+    "现在": None,
+}
+
+#: 方言里的「吃」：吃 / 食（粤）/ 呷（闽、湘）/ 咥（陕）/ 啖（粤）
+_EAT_VERBS = "吃|食|呷|咥|啖"
+#: 东北话「整」只在「整点（儿）啥」这种说法里成立；光杆「整啥」太容易误伤
+_DONGBEI_VERB = r"整(?=点)"
+#: 可重叠的量词：吃点啥 / 吃点儿什么 / 吃些啥
+_FILLER = r"(?:一点儿|一点|点儿|点个|点|些|个)?"
+#: 疑问词（长词在前，避免「什么」被拆成「什」+「么」）
+_QUESTION = r"(?:啥子|什么|乜嘢|乜野|咩嘢|么子|啥|乜|咩|哪样)"
+#: 句末语气词：「吃什么呢」「吃啥呀」「吃啥子嘛」
+_PARTICLES = r"[啊呀呢吧嘛呗喔哦噢呐咯啦咧哇哟呦哒]*"
+
+#: 变体语法的源码片段（不带锚点；给 ``COMMAND_PATTERN`` 与 ``_VARIANT_RE`` 共用一份）。
+#: 整句锚定 → 「我想吃点什么」「吃点什么吧好不好」仍然不命中。
+_VARIANT_SOURCE = (
+    "(?:(?P<period>"
+    + "|".join(sorted(PERIOD_WORDS, key=len, reverse=True))
+    + "))?"
+    + "(?:"
+    + _EAT_VERBS
+    + "|"
+    + _DONGBEI_VERB
+    + ")"
+    + _FILLER
+    + _QUESTION
+    + r"好?"
+    + _PARTICLES
+)
+
+_VARIANT_RE = re.compile(_VARIANT_SOURCE)
+
+#: 只发图的变体写法（口语）
+IMAGE_COMMAND_VARIANTS = (
+    "来张食物图",
+    "来一张食物图",
+    "发张食物图",
+    "发一张食物图",
+    "随机食物图",
+    "看食物图",
+    "来张食物图片",
+)
+
 #: 严格匹配用的正则源码：可选一个 ``/``，词面精确，允许尾随标点与空白。
 #: 用 ``re.search`` + 两端锚点，保证「我想吃点什么」这类闲聊不会命中。
+#: **变体语法也进闸门**：否则 ``@filter.regex`` 先把「吃啥」拦在外面，
+#: ``parse_command`` 再能解析也没机会跑（两道门必须同时放行）。
 COMMAND_PATTERN = (
-    r"^[\s\u3000]*[/／]?[\s\u3000]*(?:"
+    r"^[\s\u3000]*(?:[/／][\s\u3000]*)?(?:"
     + "|".join(sorted(ALL_COMMANDS, key=len, reverse=True))
+    + "|"
+    + "|".join(sorted(IMAGE_COMMAND_VARIANTS, key=len, reverse=True))
+    + "|"
+    + _VARIANT_SOURCE
     + r")[\s\u3000。．.！!？?～~…、,，；;：:]*$"
 )
 
@@ -116,7 +197,9 @@ def strip_prefix(raw: Any) -> str:
         if text.startswith(prefix):
             text = text[len(prefix):].strip()
             break
-    return text.strip(_TRAILING_PUNCT)
+    # 只剥尾随标点：闸门只容「前导空白 + 可选斜杠」，若这里连前导标点也剥，
+    # 就会出现「parse 能解但闸门拦掉」的不一致（审计实测 6084/22264 组合）。
+    return text.rstrip(_TRAILING_PUNCT)
 
 
 def parse_command(raw: Any) -> Optional[ParsedCommand]:
@@ -130,8 +213,13 @@ def parse_command(raw: Any) -> Optional[ParsedCommand]:
         return ParsedCommand(COMMAND_DISH, MEAL_COMMANDS[text])
     if text in MENU_COMMANDS:
         return ParsedCommand(COMMAND_MENU, None)
-    if text in IMAGE_COMMANDS:
+    if text in IMAGE_COMMANDS or text in IMAGE_COMMAND_VARIANTS:
         return ParsedCommand(COMMAND_IMAGE, None)
+    # 方言 / 短语 / 多关键词变体：整句匹配，命中后按时段词定餐次
+    match = _VARIANT_RE.fullmatch(text)
+    if match:
+        period = match.group("period") or ""
+        return ParsedCommand(COMMAND_DISH, PERIOD_WORDS.get(period))
     return None
 
 
@@ -290,6 +378,7 @@ def render_menu(
         "• 晚餐吃点什么 ─ 从晚餐里抽（火锅、北京烤鸭、清蒸鲈鱼…）",
         "• 夜宵吃点什么 ─ 从夜宵里抽（烤冷面、关东煮、花甲粉…）",
         "• 食物图 ─ 随机一张实拍图（食物图 / 来个食物图 同义）",
+        "• 口语 / 方言也行 ─ 吃啥 / 中午吃啥 / 食乜嘢 / 吃啥子 / 整点啥 / 今天吃什么",
     ]
     if menu_enabled:
         lines.append("• 吃什么菜单 ─ 查看这份菜单")
@@ -523,6 +612,7 @@ __all__ = [
     "CommandRouter",
     "DEFAULTS",
     "IMAGE_COMMANDS",
+    "PERIOD_WORDS",
     "MEAL_COMMANDS",
     "ParsedCommand",
     "RECENT_WINDOW_MAX",

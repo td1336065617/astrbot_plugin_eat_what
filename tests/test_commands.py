@@ -199,8 +199,6 @@ def test_parse_image_commands(raw):
         "",
         "   ",
         "我想吃点什么",
-        "吃点什么呢",
-        "今天吃什么",
         "吃点什么吧好不好",
         "吃饭",
         "食物",
@@ -1010,7 +1008,7 @@ def test_filters_reject_unsupported_platform():
 
 
 def test_filters_reject_unrelated_text():
-    for text in ("我想吃点什么", "今天吃什么", "吃饭了吗", ""):
+    for text in ("我想吃点什么", "吃点什么吧好不好", "吃饭了吗", ""):
         event = _real_event("aiocqhttp", text)
         assert _all_filters_pass(event) is False, text
 
@@ -1188,3 +1186,40 @@ def test_handler_onebot_text_survives_missing_dish_image(env):
     kinds = [type(c).__name__ for c in results[0].chain]
     assert "Image" not in kinds, f"坏图不该进链：{kinds}"
     assert results[0].chain[0].text.strip()
+
+
+def test_handler_variant_phrase_responds(env):
+    """「吃啥」这类口语变体必须真能走到回复 —— 只让 parse 通过还不够。"""
+    plugin = _plugin_with_env(env, {"default_meal": "lunch", "cooldown_seconds": 0})
+    event = _real_event("aiocqhttp", "吃啥")
+    chains = _record_send(event)
+
+    results = _collect(plugin, event)
+
+    assert len(results) == 1, "口语变体应触发推荐"
+    assert chains == []
+    types = [type(comp).__name__ for comp in results[0].chain]
+    assert "Plain" in types
+
+
+def test_handler_dialect_meal_phrase_locks_meal(env):
+    """方言/口语里带时段词要锁住时段：默认是 dinner 时，「中午吃啥」必须出午餐。"""
+    plugin = _plugin_with_env(env, {"default_meal": "dinner", "cooldown_seconds": 0})
+    event = _real_event("aiocqhttp", "中午吃啥")
+    _record_send(event)
+
+    results = _collect(plugin, event)
+
+    assert len(results) == 1
+    text = "".join(getattr(c, "text", "") for c in results[0].chain)
+    assert "午餐" in text, f"应锁午餐时段，实际：{text}"
+
+
+def test_handler_dialect_verb_is_not_silent(env):
+    plugin = _plugin_with_env(env, {"default_meal": "lunch", "cooldown_seconds": 0})
+    event = _real_event("aiocqhttp", "食乜嘢")
+    _record_send(event)
+
+    results = _collect(plugin, event)
+
+    assert len(results) == 1, "粤语写法应触发推荐"
