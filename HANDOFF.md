@@ -1,4 +1,4 @@
-# 交接文档：吃点什么 v0.2.0
+# 交接文档：吃点什么 v0.2.1
 
 > 写于 2026-12-09 01:15。本文档记录**当前是什么状态**、**怎么自己验证**、**还剩什么真待办**。
 > v0.1.1 那份里列的「必须收尾的 4 件事」已全部做完，本文不重复历史。
@@ -23,15 +23,15 @@
 
 ## 二、当前状态（一句话）
 
-0.2.0 已发版、已推 GitHub、已有 Release、生产机**已跑 0.2.0 并实测生效**（日志版本、进程启动时间、真实事件三条都核过）。本轮加了方言/短语/多关键词整句变体匹配；两轮独立审计（audit-eat-variants → audit-eat-variants2）闭环；636 用例全绿。
+0.2.1 已发版、已推 GitHub、已有 Release、生产机**已跑 0.2.1 并实测生效**（日志版本、进程启动时间、报错计数三条都核过）。本轮把三处 logger 的标准库回退删掉，只留 `from astrbot.api import logger`（独立审计 audit-eat-logger：可发布）；637 用例全绿。
 
 | 项 | 值 |
 |---|---|
-| 发布提交 | `11b7a37`（tag 后 `e7dba75` 补修 check_pushed，不进产物） |
-| tag | `v0.2.0` → `11b7a37`（`v0.1.0`→`960776d`、`v0.1.1`→`dccfe1c`、`v0.1.2`→`8a83e43`、`v0.1.3`→`22b4100` 均未动） |
-| Release | https://github.com/td1336065617/astrbot_plugin_eat_what/releases/tag/v0.2.0 |
-| 产物 | `/tmp/eatwhat-0.2.0.tgz`，11,695,425 B，109 个文件条目，归档顶部只有 `astrbot_plugin_eat_what/` |
-| 生产 PID / 启动 | 3619719 / `Fri Dec 18 15:48:31 2026` |
+| 发布提交 | `ea56b0d`（tag 后 docs 提交不改产物） |
+| tag | `v0.2.1` → `ea56b0d`（`v0.2.0`→`11b7a37`、`v0.1.3`→`22b4100` 等旧 tag 均未动） |
+| Release | https://github.com/td1336065617/astrbot_plugin_eat_what/releases/tag/v0.2.1 |
+| 产物 | `/tmp/eatwhat-0.2.1.tgz`，11,695,852 B，109 个文件条目，归档顶部只有 `astrbot_plugin_eat_what/` |
+| 生产 PID / 启动 | 566105 / `Mon Dec 21 19:33:07 2026` |
 
 ---
 
