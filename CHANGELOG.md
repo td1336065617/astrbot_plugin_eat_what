@@ -4,6 +4,18 @@
 
 每个版本段必须有一行审计结论；结论为「需先修」时不得发布。
 
+## [0.2.1] - 2026-12-21
+
+> 审计：audit-eat-logger · 可发布（三项 logger 改动：src 三个模块只保留 from astrbot.api import logger；AST 扫描 0 命中、2 条变异回退即红、637 用例全绿）
+
+### 修复
+- `src/dishbook.py`、`src/gallery.py`、`src/picker.py`：删除 `import logging` 与 `logging.getLogger(...)` 回退分支，日志记录器必须且只能 `from astrbot.api import logger`。
+- 删除 `tests/test_dishbook.py` 旧的「无 astrbot 时回落标准库 logger」用例；新增 2 条守卫：AST 扫描 `src/*.py` 与 `main.py` 禁止 `import logging` / `logging.getLogger`（含 `logging.*` 子模块写法）；三个模块的 `logger` 必须就是 `astrbot.api.logger` 本身。
+- 文档/docstring 去掉「回落标准库 logger」的表述。
+
+### 测试
+- 用例 636 → 637（替换 1 条 + 新增 2 条）。
+
 ## [0.2.0] - 2026-12-09
 
 指令支持口语 / 方言 / 多关键词变体；仍是整句匹配，不相关的话照旧不回应。

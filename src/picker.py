@@ -13,17 +13,12 @@
 
 from __future__ import annotations
 
-import logging
 import random
 import time
 from collections import OrderedDict, deque
 from typing import Any, Callable, Deque, Dict, Optional
 
-try:  # 测试/纯数据层单测可在无 astrbot 环境跑
-    from astrbot.api import logger
-except Exception as exc:  # noqa: BLE001 - 导入失败必须留痕
-    logger = logging.getLogger("astrbot_plugin_eat_what")
-    logger.warning("未能从 astrbot.api 导入 logger，改用标准库 logger：%s", exc)
+from astrbot.api import logger
 
 #: RecentTracker 最多记住的会话数（超出淘汰最久未用的）
 MAX_SESSIONS = 500

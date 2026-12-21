@@ -672,38 +672,35 @@ def test_dishbook_empty_image_dishes_are_not_in_has_image_branch(tmp_path):
 
 # --------------------------------------------------------------- 失败留痕
 
-def test_dishbook_falls_back_to_stdlib_logger_without_astrbot():
-    """没有 astrbot 时也必须能用：回落标准库 logger 并留一条警告，不静默。"""
-    script = textwrap.dedent(
-        """
-        import logging, sys, types
-        # 屏蔽真实 astrbot，模拟纯数据层单测环境
-        sys.modules["astrbot"] = None  # type: ignore[assignment]
-        sys.modules["astrbot.api"] = None  # type: ignore[assignment]
-        records = []
-        class Grab(logging.Handler):
-            def emit(self, record):
-                records.append(record.getMessage())
-        logging.getLogger("astrbot_plugin_eat_what").addHandler(Grab())
-        logging.getLogger("astrbot_plugin_eat_what").setLevel(logging.DEBUG)
-        import src.dishbook as dishbook
-        from pathlib import Path
-        book = dishbook.DishBook(Path("."), Path("data"))
-        book.load()
-        assert len(book.all_dishes()) == 96, len(book.all_dishes())
-        assert any("未能从 astrbot.api 导入 logger" in m for m in records), records
-        print("OK")
-        """
-    )
-    result = subprocess.run(
-        [sys.executable, "-c", script],
-        cwd=str(PLUGIN_ROOT),
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
-    assert result.returncode == 0, result.stderr
-    assert "OK" in result.stdout
+def test_logger_comes_only_from_astrbot_api():
+    """日志记录器必须且只能从 astrbot.api 导入：src/ 与 main.py 禁止 import logging / logging.getLogger。"""
+    import ast
+
+    offenders = []
+    for path in [PLUGIN_ROOT / "main.py", *sorted((PLUGIN_ROOT / "src").glob("*.py"))]:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "logging" or alias.name.startswith("logging."):
+                        offenders.append(f"{path.name}:{node.lineno} import logging")
+            elif isinstance(node, ast.ImportFrom) and node.module == "logging":
+                offenders.append(f"{path.name}:{node.lineno} from logging import ...")
+            elif isinstance(node, ast.Attribute) and node.attr == "getLogger":
+                offenders.append(f"{path.name}:{node.lineno} .getLogger")
+    assert not offenders, offenders
+
+
+def test_logger_is_the_real_astrbot_api_logger():
+    """三个 src 模块的 logger 就是 astrbot.api.logger 本身（不是标准库 logger 代理）。"""
+    from astrbot.api import logger as real_logger
+    import src.dishbook as dishbook
+    import src.gallery as gallery
+    import src.picker as picker
+
+    assert dishbook.logger is real_logger
+    assert gallery.logger is real_logger
+    assert picker.logger is real_logger
 
 
 # --------------------------------------------------- 未加载实例不得写盘（数据安全）

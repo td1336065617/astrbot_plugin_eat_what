@@ -15,16 +15,11 @@
 from __future__ import annotations
 
 import json
-import logging
 import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-try:  # 测试/纯数据层单测可在无 astrbot 环境跑
-    from astrbot.api import logger
-except Exception as exc:  # noqa: BLE001 - 导入失败必须留痕
-    logger = logging.getLogger("astrbot_plugin_eat_what")
-    logger.warning("未能从 astrbot.api 导入 logger，改用标准库 logger：%s", exc)
+from astrbot.api import logger
 
 #: 允许的图片扩展名（小写）
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp")

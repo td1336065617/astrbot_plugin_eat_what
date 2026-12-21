@@ -9,7 +9,7 @@
 
 注：本仓库没有给 astrbot 打桩的 conftest（根目录的 conftest.py 只做 ASTRBOT_ROOT 隔离，不替身任何模块）——三个模块都不 import
 AstrMessageEvent / MessageChain / filter，只用到 ``astrbot.api.logger``，
-且导入失败时回落标准库 logger，因此**不需要**且**不应该**造框架假件。
+且 logger 必须且只能从 ``astrbot.api`` 导入（不再有标准库回退），因此**不需要**且**不应该**造框架假件。
 """
 
 from __future__ import annotations

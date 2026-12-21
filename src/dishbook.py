@@ -6,8 +6,7 @@
   条目的键固定为 id / name / meals / image / aliases / hidden / source。
 
 设计要点：
-- 纯数据层，只用标准库；astrbot 只在导入成功时提供 logger 代理，
-  缺失时回落标准库 logger 并留痕（不为框架造假件，CASE-05）。
+- 纯数据层，只用标准库；logger 例外——按规范必须且只能从 astrbot.api 导入。
 - 任何读取失败都不抛：logger.warning 带具体原因，降级为空列表。
 - 写入一律原子写（临时文件 + os.replace），写前写后都做 JSON 自检。
 """
@@ -15,7 +14,6 @@
 from __future__ import annotations
 
 import json
-import logging
 import os
 import shutil
 import tempfile
@@ -25,11 +23,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-try:  # 测试/纯数据层单测可在无 astrbot 环境跑
-    from astrbot.api import logger
-except Exception as exc:  # noqa: BLE001 - 导入失败必须留痕，不允许静默
-    logger = logging.getLogger("astrbot_plugin_eat_what")
-    logger.warning("未能从 astrbot.api 导入 logger，改用标准库 logger：%s", exc)
+from astrbot.api import logger
 
 #: 合法餐次（顺序即展示顺序）
 MEALS: Tuple[str, ...] = ("breakfast", "lunch", "dinner", "latenight")
